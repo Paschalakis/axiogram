@@ -3426,7 +3426,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       if (t.mp != null && (t.mpTs || 0) >= e.mpTs) { e.mp = t.mp; e.mpTs = t.mpTs || 0; }
     });
     Object.keys(seen).forEach(function (sym) {
-      var k = sym.charAt(0), id = sym.slice(2), m = EXTMETA[sym] || {}, e = seen[sym], price = e.last.price, chg = null, img = m.img || null, name = m.n || id;
+      var k = sym.charAt(0), id = sym.slice(2), m = (EXTMETA[sym] = EXTMETA[sym] || {}), e = seen[sym], price = e.last.price, chg = null, img = m.img || null, name = m.n || id;
       if (k === "c" && CGP[id]) { price = CGP[id].p; chg = CGP[id].c; }
       if (k === "f" && FOREIGN && FOREIGN.q && FOREIGN.q[id]) { var q = FOREIGN.q[id]; price = q.pe; chg = q.c; name = q.n || name; EXTMETA[sym].ex = q.ex; EXTMETA[sym].cur = q.cur; }
       if (k === "f" && !(FOREIGN && FOREIGN.q && FOREIGN.q[id]) && USQ[id]) { price = USQ[id].p * usdEur(); chg = USQ[id].c; name = USQ[id].n || name; EXTMETA[sym].cur = "USD"; EXTMETA[sym].ex = USQ[id].x; }
