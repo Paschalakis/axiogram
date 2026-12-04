@@ -1,7 +1,11 @@
 name: Ειδοποιήσεις
 
-# Κάθε 10 λεπτά: ειδοποιήσεις τιμών (και ό,τι ζήτησε ο χρήστης από το site, π.χ. δοκιμαστική σύνοψη).
-# Παρασκευή 15:45 UTC (17:45 ώρα Ελλάδας το χειμώνα): εβδομαδιαία σύνοψη στο email.
+# Ειδοποιήσεις τιμών κάθε 10 λεπτά και εβδομαδιαία σύνοψη την Παρασκευή.
+#
+# Το cron του GitHub παραλείπει τις περισσότερες προγραμματισμένες εκκινήσεις
+# (συχνά τρέχει 2-3 φορές τη μέρα αντί για κάθε 10 λεπτά). Γι' αυτό μία εκτέλεση
+# μένει ανοιχτή για μία ώρα και κάνει μόνη της τους γύρους των 10 λεπτών, και στο
+# τέλος ξεκινά την επόμενη. Οι ωριαίες εκκινήσεις του cron είναι απλώς δίχτυ.
 on:
   schedule:
     - cron: "*/10 * * * *"
@@ -16,14 +20,16 @@ permissions:
   contents: read
   actions: write
 
+# Η εβδομαδιαία σύνοψη σε δική της ομάδα: αλλιώς η αλυσίδα των ειδοποιήσεων
+# θα την έσπρωχνε έξω από την ουρά αναμονής και δεν θα έφευγε ποτέ.
 concurrency:
-  group: notify
+  group: notify-${{ github.event.schedule == '45 15 * * 5' && 'weekly' || github.event.inputs.mode || 'alerts' }}
   cancel-in-progress: false
 
 jobs:
   notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,8 +43,34 @@ jobs:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PW: ${{ secrets.GMAIL_APP_PW }}
+          # Μέσω env, ώστε να μην μπαίνει κείμενο του χρήστη μέσα στο script.
+          MODE_IN: ${{ github.event.inputs.mode }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          MODE="${MODE_IN:-alerts}"
+          if [ "$SCHEDULE" = "45 15 * * 5" ]; then MODE=weekly; fi
+
+          if [ "$MODE" != "alerts" ]; then
+            python scripts/notify.py "$MODE"
+            exit 0
+          fi
+
+          # Η αλυσίδα συνεχίζεται μόνο για τις ειδοποιήσεις.
+          echo 1 > "$RUNNER_TEMP/chain"
+
+          end=$(( $(date +%s) + 50 * 60 ))
+          while :; do
+            echo "=== $(TZ=Europe/Athens date '+%d/%m %H:%M') ώρα Ελλάδας ==="
+            python scripts/notify.py alerts || echo "ο γύρος απέτυχε· ξαναδοκιμάζω στον επόμενο"
+            [ $(( $(date +%s) + 600 )) -lt $end ] || break
+            sleep $(( 600 - $(date +%s) % 600 ))
+          done
+
+      - name: Εκκίνηση της επόμενης εκτέλεσης
+        if: always()
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          MODE="${{ github.event.inputs.mode }}"
-          if [ "${{ github.event.schedule }}" = "45 15 * * 5" ]; then MODE=weekly; fi
-          python scripts/notify.py "${MODE:-alerts}"
+          [ -f "$RUNNER_TEMP/chain" ] || { echo "δεν χρειάζεται αλυσίδα"; exit 0; }
+          gh workflow run notify.yml --ref main -R "$GITHUB_REPOSITORY" -f mode=alerts \
+            || echo "Η επόμενη εκκίνηση δεν πέρασε· θα συνεχίσει το πρόγραμμα του GitHub."

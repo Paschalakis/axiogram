@@ -11,6 +11,8 @@ import json, os, re, time
 from datetime import datetime, timezone, date, timedelta
 import requests
 
+import safe
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 API_KEY = "AIzaSyDd3-HyjHU6Cji1DwPtZ6epuJxFUT6luws"
@@ -18,13 +20,10 @@ PROJECT = "agora-athinon"
 OK = re.compile(r"^[A-Z0-9][A-Z0-9.\-^=]{0,19}$")
 
 def load(p, d):
-    try:
-        with open(p, encoding="utf-8") as f: return json.load(f)
-    except Exception: return d
+    return safe.read_json(p, d)
 
 def save(p, obj):
-    with open(p, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    safe.write_json(p, obj)
 
 s = requests.Session(); s.headers.update({"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9"})
 
@@ -105,6 +104,13 @@ FXQ = quotes(["EUR%s=X" % c for c in need])
 for c in need:
     v = (FXQ.get("EUR%s=X" % c) or {}).get("regularMarketPrice")
     if v: fx[c] = round(float(v), 6)
+# Χωρίς αυτό, μία αποτυχία του Yahoo έγραφε fx: {} πάνω από καλές ισοτιμίες και
+# το notify.py έπεφτε σε σταθερό 1,1 EUR/USD.
+PREV = load("foreign.json", {})
+for c, v in (PREV.get("fx") or {}).items():
+    if c not in fx:
+        fx[c] = v
+        print("ΠΡΟΣΟΧΗ: κρατήθηκε η προηγούμενη ισοτιμία για", c, v)
 for t, q in q_out.items():
     r = 1 if q["cur"] == "EUR" else fx.get(q["cur"])
     q["pe"] = round(q["p"] / r, 4) if r else None
@@ -124,7 +130,7 @@ except Exception as ex:
     print("παγκόσμια εικόνα:", ex)
 print("παγκόσμια:", [(g["n"], g["p"], g["c"]) for g in g_out])
 
-old = load("foreign.json", {})
+old = PREV
 if not g_out: g_out = old.get("g") or []
 if (q_out or g_out) and (old.get("q") != q_out or old.get("fx") != fx or old.get("g") != g_out):
     save("foreign.json", {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "fx": fx, "q": q_out or old.get("q") or {}, "g": g_out})

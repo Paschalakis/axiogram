@@ -17,6 +17,8 @@ import json, math, os, sys, time
 from datetime import datetime, timezone
 import requests
 
+import safe
+
 KEY = os.environ.get("CMC_API_KEY", "").strip()
 BASE = "https://pro-api.coinmarketcap.com" + ("" if KEY else "/public-api")
 H = {"Accept": "application/json", "User-Agent": "axiogram.eu"}
@@ -135,12 +137,12 @@ def fng():
 
 def spark_load():
     try:
-        with open("cspark.json", encoding="utf-8") as f:
-            s = json.load(f)
-        if s.get("step") == SPARK_STEP:
-            return s
-    except Exception:
-        pass
+        s = safe.read_json("cspark.json")
+    except Exception as e:
+        print("ΠΡΟΣΟΧΗ: το cspark.json δεν διαβάζεται (%s)· ξαναχτίζεται από την αρχή." % e)
+        s = None
+    if s and s.get("step") == SPARK_STEP:
+        return s
     return {"step": SPARK_STEP, "t": 0, "d": {}}
 
 
@@ -184,6 +186,16 @@ def main():
     db = firestore()
     every = interval_sec()
     print("Ανανέωση κάθε", every, "δευτ.", "(με κλειδί)" if KEY else "(χωρίς κλειδί: δοκιμαστικά)")
+    # Το λέμε και στο workflow: αν το διάστημα είναι μεγαλύτερο από τη διάρκεια της
+    # εκτέλεσης, η επόμενη πρέπει να περιμένει, αλλιώς η προστασία των μονάδων
+    # γίνεται ταχύτερος κύκλος αντί για πιο αργός.
+    ge = os.environ.get("GITHUB_ENV")
+    if ge:
+        try:
+            with open(ge, "a", encoding="utf-8") as f:
+                f.write("CMC_EVERY=%d\n" % every)
+        except Exception as e:
+            print("GITHUB_ENV:", e)
     end = time.time() + RUN_MIN * 60
     G = F = None; gAt = 0; spark = spark_load(); spark_changed = False; n = 0
     while True:
@@ -198,17 +210,15 @@ def main():
             body = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
             if db:
                 db.collection("site").document("crypto").set({"c": body, "at": int(t0 * 1000)})
-            with open("crypto.json", "w", encoding="utf-8") as f:
-                f.write(body)
+            safe.write_text("crypto.json", body)
             spark_changed = spark_update(spark, cs) or spark_changed
             n += 1
             print(datetime.now(timezone.utc).strftime("%H:%M:%S"), "→", len(cs), "νομίσματα,", round(len(body) / 1024), "KB · BTC", cs[0][5], "€ · μονάδες", credits_used)
         if time.time() + every > end:
             break
         time.sleep(max(5, every - (time.time() - t0)))
-    if spark_changed:
-        with open("cspark.json", "w", encoding="utf-8") as f:
-            json.dump(spark, f, separators=(",", ":"))
+    if spark_changed and safe.enough("cspark.json", len(spark.get("d") or {}), "d", label="cspark.json"):
+        safe.write_json("cspark.json", spark, ensure_ascii=True)
         print("cspark.json ενημερώθηκε")
     print("Λήψεις:", n, "· μονάδες:", credits_used)
     if not n:

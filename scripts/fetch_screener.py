@@ -9,6 +9,8 @@ import json, re
 from datetime import datetime, timezone
 import requests
 
+import safe
+
 H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36",
      "Origin": "https://www.tradingview.com", "Referer": "https://www.tradingview.com/", "Content-Type": "application/json"}
 TV = ["name", "description", "close", "change", "market_cap_basic", "sector", "industry", "price_earnings_ttm", "price_book_fq",
@@ -120,14 +122,14 @@ try:
         time.sleep(0.3)
 except Exception as e: print("Yahoo spark:", e)
 print("spark:", len(spark), "π.χ.", {k: len(v) for k, v in list(spark.items())[:3]}, "AAPL", len(spark.get("f:AAPL") or []))
-if len(spark) > 100:
-    with open("spark.json", "w", encoding="utf-8") as f:
-        json.dump({"d": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "s": spark}, f, ensure_ascii=False, separators=(",", ":"))
+# Το απόλυτο όριο δεν αρκεί: τα ελληνικά από μόνα τους το περνούν, οπότε μια
+# αποτυχία του Yahoo θα έσβηνε όλα τα μίνι διαγράμματα των ΗΠΑ.
+if len(spark) > 100 and safe.enough("spark.json", len(spark), "s", label="spark.json"):
+    safe.write_json("spark.json", {"d": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "s": spark})
 
 if len(gr) >= 50 and len(us) >= 300:
     out = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "cols": COLS_OUT, "gr": gr, "us": us}
-    with open("screener.json", "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    safe.write_json("screener.json", out)
     print("γράφτηκε screener.json")
 else:
     raise SystemExit("λίγες γραμμές, δεν γράφτηκε")

@@ -8,6 +8,8 @@ import json, os, re, time
 from datetime import datetime, timezone, date
 import requests
 
+import safe
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
@@ -49,15 +51,16 @@ for st in stocks:
             days.append(d); vals.append(sig(v)); last = d
         if len(days) < 20: continue
         dd = [(days[i] - days[i - 1]).days for i in range(1, len(days))]
-        with open("hist/" + c + ".json", "w", encoding="utf-8") as f:
-            json.dump({"s": st["sym"], "d0": days[0].isoformat(), "dd": dd, "c": vals}, f, separators=(",", ":"))
+        safe.write_json("hist/" + c + ".json", {"s": st["sym"], "d0": days[0].isoformat(), "dd": dd, "c": vals})
         index[st["sym"]] = [c, days[0].isoformat(), days[-1].isoformat(), len(days)]
         ok += 1
     except Exception as ex:
         print("σφάλμα", st["sym"], c, ex)
     time.sleep(0.3)
-with open("hist/index.json", "w", encoding="utf-8") as f:
-    json.dump({"updated": date.today().isoformat(), "stocks": index}, f, ensure_ascii=False, separators=(",", ":"))
+# Μια αποτυχία του Yahoo στη μέση αφήνει ελάχιστες μετοχές στο index: χωρίς
+# αυτόν τον έλεγχο θα έχαναν το μακροχρόνιο γράφημά τους ως τον επόμενο μήνα.
+if safe.enough("hist/index.json", len(index), "stocks", label="hist/index.json"):
+    safe.write_json("hist/index.json", {"updated": date.today().isoformat(), "stocks": index})
 print("μετοχές με ιστορικό:", ok)
 first = sorted(index.items(), key=lambda kv: kv[1][1])[:5]
 print("παλαιότερα:", first)

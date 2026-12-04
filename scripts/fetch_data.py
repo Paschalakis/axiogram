@@ -27,6 +27,8 @@ from zoneinfo import ZoneInfo
 import requests
 from bs4 import BeautifulSoup
 
+import safe
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data.json")
 HIST = os.path.join(ROOT, "history.json")
@@ -95,16 +97,13 @@ def save_debug(name, text):
 
 
 def load_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return default
+    """Αρχείο που λείπει → default. Χαλασμένο αρχείο → σφάλμα, ώστε να μη
+    χτίσουμε πάνω σε κενό και να σβήσουμε το ιστορικό."""
+    return safe.read_json(path, default)
 
 
 def write_json(path, data):
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    safe.write_json(path, data)
 
 
 # ---------------------------------------------------------------- capital.gr
@@ -290,6 +289,10 @@ def main():
     print("capital.gr (%s): %d μετοχές" % (source, len(prices)))
     if len(prices) < MIN_PRICES:
         print("ΣΦΑΛΜΑ: πολύ λίγες μετοχές. Τα αρχεία ΔΕΝ άλλαξαν.")
+        sys.exit(1)
+    # και σε σχέση με την προηγούμενη λήψη: μια μισοσπασμένη σελίδα μπορεί να
+    # περάσει το απόλυτο όριο και να εξαφανίσει εκατό εταιρείες για μία μέρα
+    if not safe.enough(OUT, len(prices), "stocks", label="data.json"):
         sys.exit(1)
 
     index = general_index()

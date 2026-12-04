@@ -11,6 +11,8 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import quote
 import requests
 
+import safe
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 OUT = "extras.json"
@@ -146,13 +148,17 @@ for s in ranked:
     time.sleep(0.3)
 print("news:", nn)
 
+# Ο έλεγχος γίνεται ΠΡΙΝ μπουν τα παλιά: αλλιώς περνούσε πάντα, αφού τα παλιά
+# από μόνα τους είναι εκατοντάδες, και γραφόταν αρχείο με μηδέν φρέσκα στοιχεία.
+fresh = len(out)
+print("φρέσκα στοιχεία:", fresh)
+if fresh < 20:
+    print("Πολύ λίγα φρέσκα στοιχεία· δεν γράφω."); sys.exit(1)
+
 # κρατάμε τα παλιά όπου δεν πήραμε νέα
 for sym, e in prev.items():
     n = out.setdefault(sym, {})
     for k, v in e.items():
         n.setdefault(k, v)
-if len(out) < 20:
-    print("Πολύ λίγα στοιχεία· δεν γράφω."); sys.exit(1)
-with open(OUT, "w", encoding="utf-8") as f:
-    json.dump({"updated": datetime.now(ATH).strftime("%Y-%m-%dT%H:%M"), "stocks": out}, f, ensure_ascii=False, separators=(",", ":"))
+safe.write_json(OUT, {"updated": datetime.now(ATH).strftime("%Y-%m-%dT%H:%M"), "stocks": out})
 print("γράφτηκε", OUT, len(out))

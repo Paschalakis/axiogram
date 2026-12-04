@@ -20,7 +20,7 @@ concurrency:
 jobs:
   crypto:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,7 +28,9 @@ jobs:
           python-version: "3.12"
       - run: pip install -q requests firebase-admin
       - name: CoinMarketCap → Firestore
-        run: python scripts/fetch_cmc.py
+        run: |
+          date +%s > "$RUNNER_TEMP/t0"
+          python scripts/fetch_cmc.py
         env:
           CMC_API_KEY: ${{ secrets.CMC_API_KEY }}
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
@@ -41,6 +43,7 @@ jobs:
           git add crypto.json
           git commit -qm "Crypto $(date -u +'%Y-%m-%d %H:%M') UTC"
           for i in 1 2 3 4 5; do
+            git rebase --abort >/dev/null 2>&1 || true
             git pull -q --rebase origin main && git push -q && exit 0
             sleep 15
           done
@@ -53,4 +56,11 @@ jobs:
         if: always() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run update-crypto.yml --ref main -R "$GITHUB_REPOSITORY" || echo "Η επόμενη εκκίνηση δεν πέρασε· θα συνεχίσει το πρόγραμμα του GitHub."
+        run: |
+          # Με λίγες μονάδες το fetch_cmc.py αραιώνει τις λήψεις και τελειώνει νωρίς·
+          # χωρίς αυτή την αναμονή η αλυσίδα θα ξεκινούσε αμέσως και θα τις έκαιγε.
+          t0=$(cat "$RUNNER_TEMP/t0" 2>/dev/null || echo 0)
+          left=$(( t0 + ${CMC_EVERY:-0} - $(date +%s) ))
+          if [ "$left" -gt 0 ]; then echo "αναμονή $left δευτ. για τις μονάδες"; sleep "$left"; fi
+          gh workflow run update-crypto.yml --ref main -R "$GITHUB_REPOSITORY" \
+            || echo "Η επόμενη εκκίνηση δεν πέρασε· θα συνεχίσει το πρόγραμμα του GitHub."

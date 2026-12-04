@@ -40,8 +40,6 @@ jobs:
         run: pip install requests beautifulsoup4
 
       - name: Ενημέρωση τιμών κάθε 15 λεπτά όσο είναι ανοιχτή η αγορά
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "price-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -108,15 +106,25 @@ jobs:
             sleep $(( 900 - $(date +%s) % 900 + 60 ))
           done
 
-          # Αν σταματήσαμε λόγω ορίου χρόνου ενώ η αγορά είναι ακόμα ανοιχτή,
-          # ξεκινάμε μόνοι μας την επόμενη εκτέλεση (αλλιώς έμενε κενό ως το κλείσιμο).
-          if in_session; then
-            echo "Η αγορά είναι ακόμα ανοιχτή· ξεκινά νέα εκτέλεση."
-            gh workflow run update-prices.yml --ref main -R "$GITHUB_REPOSITORY" || echo "Η νέα εκκίνηση δεν πέρασε."
-          fi
-
           # Κόκκινο ✗ στο Actions αν ο τελευταίος γύρος απέτυχε
           [ $last_ok -eq 1 ]
+
+      - name: Εκκίνηση της επόμενης εκτέλεσης
+        # Ξεχωριστό βήμα με if: always(): αν το προηγούμενο βήμα σκοτωθεί από το
+        # όριο χρόνου ή τερματιστεί ο runner, η αλυσίδα πρέπει να συνεχίσει.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dow=$(TZ=Europe/Athens date +%u)
+          hm=$((10#$(TZ=Europe/Athens date +%H%M)))
+          if [ "$dow" -le 5 ] && [ "$hm" -ge 930 ] && [ "$hm" -le 1750 ]; then
+            echo "Η αγορά είναι ακόμα ανοιχτή· ξεκινά νέα εκτέλεση."
+            gh workflow run update-prices.yml --ref main -R "$GITHUB_REPOSITORY" \
+              || echo "Η νέα εκκίνηση δεν πέρασε· θα συνεχίσει το πρόγραμμα του GitHub."
+          else
+            echo "Η αγορά έκλεισε· δεν χρειάζεται νέα εκτέλεση."
+          fi
 
       - name: Αρχεία διάγνωσης (μόνο αν αποτύχει)
         if: failure()

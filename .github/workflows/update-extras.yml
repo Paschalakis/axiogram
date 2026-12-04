@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: update-extras
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   extras:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 275
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,7 +39,19 @@ jobs:
           if git diff --cached --quiet; then echo "Καμία αλλαγή."; exit 0; fi
           git commit -qm "Θεμελιώδη/ειδήσεις $(date -u +'%Y-%m-%d %H:%M') UTC"
           for i in 1 2 3 4 5; do
+            git rebase --abort >/dev/null 2>&1 || true
             git pull -q --rebase origin main && git push -q && exit 0
             sleep 15
           done
           exit 1
+
+      - name: Εκκίνηση της επόμενης εκτέλεσης
+        # Το cron του GitHub παραλείπει τις περισσότερες εκκινήσεις, οπότε κάθε
+        # εκτέλεση περιμένει ως το επόμενο τετράωρο και ξεκινά μόνη της την επόμενη.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep $(( 14400 - $(date +%s) % 14400 ))
+          gh workflow run update-extras.yml --ref main -R "$GITHUB_REPOSITORY" \
+            || echo "Η επόμενη εκκίνηση δεν πέρασε· θα συνεχίσει το πρόγραμμα του GitHub."
