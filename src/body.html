@@ -3108,14 +3108,18 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   }
   function persist() {
     saveWallets(); savePfs();
-    if (!pfRef) { saveLocal(); return Promise.resolve(); }
+    if (!pfRef) { saveLocal(); return Promise.resolve(false); }
     savePfs();
     var body = { txns: txns.slice(), favs: Object.keys(favs), wallets: wallets.slice(), pfs: pfs.slice(), alerts: JSON.parse(JSON.stringify(ALERTS)), push: JSON.parse(JSON.stringify(PUSHT)), weekly: !!WEEKLY, lang: LANG, home: window.__homeGet ? JSON.parse(JSON.stringify(window.__homeGet())) : null, updated: Date.now() };
     if (WTEST) body.wtest = WTEST;
     try { localStorage.setItem("agora-alerts", JSON.stringify(ALERTS)); } catch (e) {}
-    pfWriting = pfWriting.then(function () { return pfRef.set(body, { merge: true }); }).catch(function (e) {
+    /* Το αποτέλεσμα λέει αν η εγγραφή πέρασε όντως: όποιος σβήνει το τοπικό
+       αντίγραφο μετά από persist() πρέπει να το ξέρει. */
+    pfWriting = pfWriting.then(function () { return pfRef.set(body, { merge: true }); }).then(function () { return true; }, function (e) {
       if (e && (e.code === "invalid_argument" || e.code === "revoked" || e.code === "not_granted" || e.code === "permission-denied")) { pfRef = null; pfMode = e.code === "permission-denied" ? "norules" : "local"; setStorageNote(); }
+      saveLocal();   /* η εγγραφή απέτυχε: κρατάμε αντίγραφο εδώ, όπως λέει το μήνυμα */
       toast(e && e.code === "quota_exceeded" ? "Ο χώρος αποθήκευσης γέμισε. Σβήσε κάποιες συναλλαγές." : "Η αποθήκευση στον λογαριασμό απέτυχε. Κρατήθηκε σε αυτόν τον browser.");
+      return false;
     });
     return pfWriting;
   }
@@ -3334,7 +3338,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
               if (d.home && window.__homeSet) window.__homeSet(d.home);
               if (ALERTS.length !== ab) pb = -1;
               if (!snap.exists || merged.length !== remote.length || Object.keys(f2).length !== before || mw.length !== wb || pfs.length !== pb) {
-                persist().then(function () { if (pfRef) { try { localStorage.removeItem(LKEY); } catch (e) {} } });
+                persist().then(function (ok) { if (ok && pfRef) { try { localStorage.removeItem(LKEY); } catch (e) {} } });
                 if (guest.length && merged.length !== remote.length) toast("Οι συναλλαγές αυτού του browser μεταφέρθηκαν στον λογαριασμό σου");
               }
             } else if (snap.exists && !snap.metadata.hasPendingWrites) {
@@ -3431,6 +3435,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       if (k === "f" && FOREIGN && FOREIGN.q && FOREIGN.q[id]) { var q = FOREIGN.q[id]; price = q.pe; chg = q.c; name = q.n || name; EXTMETA[sym].ex = q.ex; EXTMETA[sym].cur = q.cur; }
       if (k === "f" && !(FOREIGN && FOREIGN.q && FOREIGN.q[id]) && USQ[id]) { price = USQ[id].p * usdEur(); chg = USQ[id].c; name = USQ[id].n || name; EXTMETA[sym].cur = "USD"; EXTMETA[sym].ex = USQ[id].x; }
       if (k === "m" && e.mp != null) price = e.mp;
+      /* ξένη μετοχή που δεν την καλύπτει καμία πηγή: τη ζητάμε από το script των τιμών */
+      if (k === "f" && pfRef && !(FOREIGN && FOREIGN.q && FOREIGN.q[id]) && !USQ[id]) trackForeign(id);
       var prev = chg != null ? price / (1 + chg / 100) : price;
       BYSYM[sym] = { sym: sym, dsym: DS(sym), name: name, price: price, chg: chg == null ? 0 : chg, diff: price - prev, prev: prev, sector: KIND_SEC[k], img: img, ext: k, mcap: null };
     });
@@ -4402,6 +4408,10 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   fSym.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== fSym) hideSugg(); }, 150); });
   function slug(s) { return String(s || "").trim().toLowerCase().replace(/\s+/g, "-").replace(/[^\p{L}\p{N}\-]/gu, "").slice(0, 40) || "asset"; }
   function trackForeign(t) {
+    /* μία φορά ανά σύμβολο σε κάθε επίσκεψη: το refreshExt τρέχει συχνά */
+    trackForeign.seen = trackForeign.seen || {};
+    if (!t || trackForeign.seen[t]) return;
+    trackForeign.seen[t] = 1;
     try { if (window.firebase && firebase.apps && firebase.apps.length && firebase.firestore) firebase.firestore().collection("tracked").doc(t).set({ t: t, at: Date.now() }).catch(function () {}); } catch (e) {}
   }
   function findSym(v) {
@@ -4778,7 +4788,9 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     txns.forEach(function (t) { if (/^c:/.test(t.sym)) { var n = fix(t.sym.slice(2), t.m && t.m.s, t.m && t.m.n); if (n) { t.sym = "c:" + n; ch++; } } });
     Object.keys(favs).forEach(function (k) { if (/^c:/.test(k)) { var m = FAVMETA[k] || {}, n = fix(k.slice(2), m.s, m.n); if (n) { delete favs[k]; favs["c:" + n] = 1; ch++; } } });
     ALERTS.forEach(function (a) { if (/^c:/.test(a.k || "")) { var n = fix(a.k.slice(2), a.lab, a.n); if (n) { a.k = "c:" + n; ch++; } } });
-    if (ch) { try { localStorage.setItem("agora-portfolio", JSON.stringify(txns)); } catch (e) {} saveFavs(); lsSet("agora-alerts", ALERTS); if (pfRef) persist(); renderPortfolio(); }
+    /* Σε συνδεδεμένο χρήστη γράφουμε μόνο στον λογαριασμό: ένα τοπικό αντίγραφο εδώ
+       θα ξανάφερνε στην επόμενη σύνδεση συναλλαγές που ο χρήστης έχει σβήσει. */
+    if (ch) { if (pfRef) persist(); else saveLocal(); saveFavs(); lsSet("agora-alerts", ALERTS); renderPortfolio(); }
   }
   function cmcApply(doc) {
     CMCDOC = doc;

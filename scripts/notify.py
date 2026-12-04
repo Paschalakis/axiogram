@@ -171,21 +171,25 @@ def init_fb():
 
 
 def send_push(tokens, title, body, tag, url=SITE + "#tools"):
-    """Στέλνει σε όλες τις συσκευές. Επιστρέφει τα tokens που δεν ισχύουν πια."""
+    """Στέλνει σε όλες τις συσκευές.
+
+    Επιστρέφει (άκυρα tokens, πόσες συσκευές δέχτηκαν όντως το μήνυμα).
+    Ο δεύτερος αριθμός χρειάζεται για να μην κλείνει μια ειδοποίηση που δεν στάλθηκε ποτέ.
+    """
     from firebase_admin import messaging, exceptions
-    bad = []
+    bad, ok = [], 0
     for t in tokens:
         try:
             messaging.send(messaging.Message(token=t["t"], data={"title": title, "body": body, "tag": tag, "url": url},
                                              webpush=messaging.WebpushConfig(headers={"Urgency": "high", "TTL": "86400"})))
-            print("  push ok", t.get("d"))
+            print("  push ok", t.get("d")); ok += 1
         except (messaging.UnregisteredError, messaging.SenderIdMismatchError) as e:
             print("  push: άκυρο token", t.get("d"), type(e).__name__); bad.append(t["t"])
         except exceptions.InvalidArgumentError as e:
             print("  push: άκυρο token", t.get("d"), e); bad.append(t["t"])
         except Exception as e:
             print("  push σφάλμα", t.get("d"), type(e).__name__, e)
-    return bad
+    return bad, ok
 
 
 def us_open(n):
@@ -216,7 +220,7 @@ def run_alerts(db):
             for t in tokens:
                 if t.get("test") and t.get("test") != t.get("tested"):
                     print(uid[:6], "δοκιμαστική ειδοποίηση")
-                    bad = send_push([t], "Axiogram", L("Οι ειδοποιήσεις λειτουργούν σε αυτή τη συσκευή ✓", "Alerts are working on this device ✓"), "test")
+                    bad, _ = send_push([t], "Axiogram", L("Οι ειδοποιήσεις λειτουργούν σε αυτή τη συσκευή ✓", "Alerts are working on this device ✓"), "test")
                     if bad: t["dead"] = True
                     t["tested"] = t["test"]; tested = True
             if tested:
@@ -228,12 +232,12 @@ def run_alerts(db):
                 if not a.get("on"): continue
                 q = P.get(a.get("k") or "")
                 if not q: continue
-                hit, body = False, ""
+                hit, body, kind = False, "", ""
                 if a.get("op") == "mv":
                     stock = not str(a.get("k")).startswith("c:")
                     ok_time = (not stock) or (str(a.get("k")).startswith("f:") and us_open(n)) or (not str(a.get("k")).startswith("f:") and q["live"] and now_ath().weekday() < 5)
                     if ok_time and q.get("c") is not None and abs(float(q["c"])) >= float(a.get("v") or 0) and a.get("last") != today:
-                        hit = True; a["last"] = today
+                        hit = True; kind = "mv"
                         body = L("Μεταβολή σήμερα ", "Today's move ") + fmt_pct(float(q["c"])) + L(" · τιμή ", " · price ") + fmt_px(q["nat"] if q["cur"] != "EUR" else q["eur"], q["cur"])
                 else:
                     cur = a.get("cur") or "EUR"
@@ -241,12 +245,23 @@ def run_alerts(db):
                     if px is None or (not q["live"] and not str(a.get("k")).startswith("c:")): continue
                     v = float(a.get("v") or 0)
                     if (a.get("op") == "gt" and px >= v) or (a.get("op") == "lt" and px <= v):
-                        hit = True; a["on"] = False; a["fired"] = int(time.time() * 1000)
+                        hit = True; kind = "px"
                         body = (L("Ανέβηκε πάνω από ", "Rose above ") if a.get("op") == "gt" else L("Έπεσε κάτω από ", "Fell below ")) + fmt_px(v, cur) + L(" · τώρα ", " · now ") + fmt_px(px, cur)
                 if hit:
-                    changed = True
+                    # Η ειδοποίηση κλείνει ΜΟΝΟ αφού φτάσει σε μία τουλάχιστον συσκευή.
+                    # Αλλιώς μια στιγμιαία αποτυχία δικτύου την έσβηνε για πάντα.
+                    if not tokens:
+                        print(uid[:6], "ειδοποίηση σε αναμονή (καμία συσκευή):", a.get("lab"))
+                        continue
                     print(uid[:6], "ειδοποίηση", a.get("lab"), body)
-                    if tokens: bad_all.update(send_push(tokens, "🔔 " + str(a.get("lab") or ""), body, "al-" + str(a.get("id")), SITE + "#tools"))
+                    bad, sent = send_push(tokens, "🔔 " + str(a.get("lab") or ""), body, "al-" + str(a.get("id")), SITE + "#tools")
+                    bad_all.update(bad)
+                    if not sent:
+                        print("  δεν έφυγε σε καμία συσκευή· μένει ενεργή για την επόμενη εκτέλεση")
+                        continue
+                    changed = True
+                    if kind == "mv": a["last"] = today
+                    else: a["on"] = False; a["fired"] = int(time.time() * 1000)
             if changed: upd["alerts"] = alerts
             if bad_all:
                 upd["push"] = [t for t in tokens if t["t"] not in bad_all]

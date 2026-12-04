@@ -14,5 +14,17 @@ service cloud.firestore {
       allow read: if (doc != "stats" && doc != "cmd") || isOwner();
       allow write: if isOwner();
     }
+    // σύμβολα ξένων μετοχών που ζήτησαν οι χρήστες: τα διαβάζει το script των τιμών
+    // χωρίς σύνδεση, τα γράφουν οι συνδεδεμένοι χρήστες. Μόνο σύμβολο και ώρα,
+    // ώστε η συλλογή να μη γίνεται αποθήκη για οτιδήποτε άλλο.
+    match /tracked/{sym} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && sym.matches('^[A-Z0-9][A-Z0-9.^=-]{0,19}$')
+        && request.resource.data.keys().hasOnly(['t', 'at'])
+        && request.resource.data.t == sym
+        && request.resource.data.at is number;
+      allow delete: if isOwner();
+    }
   }
 }
