@@ -2093,6 +2093,7 @@ var EN_EXACT = {
   "Φόρτωση στοιχείων…": "Loading data…",
   "Φόρτωση ημερολογίου…": "Loading calendar…"
 };
+Object.assign(EN_EXACT, {"Διάγραμμα από το TradingView (σε USD).":"Chart from TradingView (in USD)."});
 Object.assign(EN_EXACT, {"Επισκόπηση":"Overview","Μερίσματα":"Dividends","Σύμπτυξη ▴":"Collapse ▴","Άνοιγμα ▾":"Expand ▾","Συντομεύσεις ενοτήτων":"Section shortcuts"});
 Object.assign(EN_EXACT, {
 "Ρίσκο μετοχών": "Stock risk",
@@ -4968,6 +4969,10 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
 
   /* σελίδα crypto / ξένης μετοχής μέσα στο site */
   var xRange = "7", XH = {};
+  var xKind = "line"; try { xKind = localStorage.getItem("ax_xkind") === "tv" ? "tv" : "line"; } catch (e) {}
+  /* TradingView για crypto: δείκτης τιμής CRYPTO:<σύμβολο>USD (χωρίς stablecoins) */
+  var TV_STABLE = { USDT: 1, USDC: 1, DAI: 1, FDUSD: 1, TUSD: 1, USDE: 1, USDS: 1, PYUSD: 1, USD1: 1, USDD: 1, BUSD: 1, FRAX: 1, USDP: 1, GUSD: 1, LUSD: 1, RLUSD: 1, USDG: 1, USDF: 1, USD0: 1, EURC: 1, EURS: 1 };
+  function cryptoTv(sym) { var c = String(sym || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return c && !TV_STABLE[c] && c.length <= 12 ? "CRYPTO:" + c + "USD" : null; }
   function lineChart(box, pts, fmt, ind) {
     if (!pts || pts.length < 2) { box.innerHTML = '<div class="msg">Δεν υπάρχουν στοιχεία για αυτό το διάστημα.</div>'; return; }
     if (pts.length > 400) { pts = thin(pts, 400); ind = null; }
@@ -5040,9 +5045,11 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     if (!isC && it.sec) k += kv("Κλάδος", esc(it.sec));
     if (!isC && it.sub) k += kv("Χρηματιστήριο", esc(it.sub));
     if (!isC && it.np != null) k += kv("Τιμή σε " + esc(it.ncur || "USD"), nf2.format(it.np) + " " + (it.ncur && it.ncur !== "USD" ? esc(it.ncur) : "$"));
-    var tv = !isC && TV_ON ? tvSymbol(it.id) : null;
+    var tv = TV_ON ? (isC ? cryptoTv(it.s) : tvSymbol(it.id)) : null;
+    var xk = isC && tv && xKind === "tv" ? "tv" : "line";
     var chart = isC
-      ? '<div class="ctool">' + seg("data-xr", [["1", "24ω"], ["7", "7Η"], ["30", "1Μ"], ["365", "1Χ"]], xRange, "Διάστημα") + '<span id="xro" class="num" style="margin-left:auto"></span></div>' + indBar(xRange !== "365", "Διαθέσιμοι στο διάστημα 1Χ") + '<div class="xchart" id="xchart"></div><div id="xrsi"></div>'
+      ? '<div class="ctool">' + (tv ? seg("data-xck", [["line", ICON_LINE, "Γραμμή"], ["tv", ICON_CANDLE + "<span>TradingView</span>"]], xk, "Τύπος γραφήματος") : "") +
+        (xk === "line" ? seg("data-xr", [["1", "24ω"], ["7", "7Η"], ["30", "1Μ"], ["365", "1Χ"]], xRange, "Διάστημα") + '<span id="xro" class="num" style="margin-left:auto"></span></div>' + indBar(xRange !== "365", "Διαθέσιμοι στο διάστημα 1Χ") + '<div class="xchart" id="xchart"></div><div id="xrsi"></div>' : '</div><div class="tvbox" id="xtv"></div>')
       : tv ? '<div class="tvbox" id="xtv"></div>' : '<div class="chartempty">Το διάγραμμα είναι διαθέσιμο στο δημόσιο site.</div>';
     var ext = isC ? (it.cmc ? "https://coinmarketcap.com/currencies/" + encodeURIComponent(it.id) + "/" : "https://www.coingecko.com/" + (LANG === "en" ? "en" : "el") + "/coins/" + encodeURIComponent(it.id)) : "https://finance.yahoo.com/quote/" + encodeURIComponent(it.id);
     drawer.innerHTML =
@@ -5052,9 +5059,9 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       chart +
       (k ? '<dl class="kv num">' + k + "</dl>" : "") +
       holdingLine(key) +
-      '<p class="note" style="margin:0">' + (isC ? "Τιμές και διάγραμμα από το CoinGecko." : "Τιμή με καθυστέρηση, ενημέρωση κάθε ώρα. Διάγραμμα από το TradingView.") + "</p>";
+      '<p class="note" style="margin:0">' + (isC ? (xk === "tv" ? "Διάγραμμα από το TradingView (σε USD)." : "Τιμές και διάγραμμα από το CoinGecko.") : "Τιμή με καθυστέρηση, ενημέρωση κάθε ώρα. Διάγραμμα από το TradingView.") + "</p>";
     document.getElementById("dclose").addEventListener("click", closeStock);
-    if (isC) { drawX(); if (it.partial || !it.raw) loadFavCg(); }
+    if (isC) { if (xk === "line") drawX(); if (it.partial || !it.raw) loadFavCg(); }
     var xtv = document.getElementById("xtv");
     if (xtv && tv) {
       var c = document.createElement("div"); c.className = "tradingview-widget-container"; c.style.height = "100%";
@@ -5081,6 +5088,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     if (e.target.closest("[data-xal]")) { window.__alStart(xcur); return; }
     var ib = e.target.closest("[data-ind]");
     if (ib && !ib.disabled) { toggleInd(ib.getAttribute("data-ind")); ib.setAttribute("aria-pressed", !!IND[ib.getAttribute("data-ind")]); drawX(); return; }
+    var kb = e.target.closest("[data-xck]");
+    if (kb) { xKind = kb.getAttribute("data-xck"); try { localStorage.setItem("ax_xkind", xKind); } catch (e2) {} var st = drawer.scrollTop; paintX(); drawer.scrollTop = st; return; }
     var rb = e.target.closest("[data-xr]");
     if (rb) { xRange = rb.getAttribute("data-xr"); Array.prototype.forEach.call(drawer.querySelectorAll("[data-xr]"), function (x) { x.setAttribute("aria-pressed", x === rb); }); Array.prototype.forEach.call(drawer.querySelectorAll("[data-ind]"), function (x) { x.disabled = xRange !== "365"; }); drawX(); }
   });

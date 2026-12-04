@@ -100,7 +100,17 @@ def coins():
                     r2(q.get("percent_change_1h")), r2(q.get("percent_change_24h")), r2(q.get("percent_change_7d")),
                     int(q["market_cap"]) if q.get("market_cap") else None, int(q["volume_24h"]) if q.get("volume_24h") else None,
                     int(c["circulating_supply"]) if c.get("circulating_supply") else None, flags(c.get("tags") or [])])
-    return out
+    # Λάθη δεδομένων του CMC (π.χ. νόμισμα #201 με κεφαλαιοποίηση μεγαλύτερη του Bitcoin
+    # ή μεταβολή εκατομμυρίων %): τα αφαιρούμε, για να μη μπαίνουν πρώτα στη λίστα και στις κινήσεις.
+    top = max([r[9] for r in out if r[4] == 1 and r[9]] or [0])
+    def bogus(r):
+        if top and r[4] and r[4] > 1 and r[9] and r[9] > top:
+            return True
+        return any(v is not None and abs(v) > 100000 for v in (r[6], r[7], r[8]))
+    bad = [r[2] for r in out if bogus(r)]
+    if bad:
+        print("Αγνοούνται λόγω λάθους δεδομένων:", ", ".join(map(str, bad)))
+    return [r for r in out if not bogus(r)]
 
 
 def glob():
