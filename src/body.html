@@ -839,7 +839,9 @@ body[data-cat="pf"] .views + .view, body[data-cat="pf"] #view-portfolio { margin
 .xtra .vi svg { filter: drop-shadow(0 0 6px rgba(254, 180, 56, .85)); }
 .xtra[aria-pressed="true"] .vi svg { filter: none; }
 /* το Χαρτοφυλάκιο χωρίς τα στοιχεία των αγορών */
-body[data-cat="pf"] #gstrip, body[data-cat="pf"] .extras { display: none !important; }
+/* Το μενού είναι ενιαίο: τα Χάρτης/Αγαπημένα/Εργαλεία μένουν ορατά και στο
+   Χαρτοφυλάκιο, όπως ακριβώς στο κινητό. Κρύβεται μόνο η μπάρα των δεικτών. */
+body[data-cat="pf"] #gstrip { display: none !important; }
 /* ===== Ύφος based: κοραλί δεύτερο χρώμα, blueprint, κουμπιά-χάπια, καθαρές ενότητες ===== */
 :root { --coral: #ff6940; --coral-2: #ff8a5c; --on-coral: #1d0a03; --bp-line: rgba(150, 170, 255, .07); --bp-major: rgba(150, 170, 255, .11); }
 :root[data-ui="light"] { --bp-line: rgba(40, 70, 160, .06); --bp-major: rgba(40, 70, 160, .10); }
@@ -981,6 +983,8 @@ body[data-cat="pf"] #view-portfolio .phead h2 { background: linear-gradient(90de
 @media (min-width: 901px) {
   #pf-theme { display: none; }
   body[data-cat="pf"] .pfrail { display: flex; }
+  /* η μπάρα είναι fixed πάνω από τη σελίδα και έκρυβε την αρχή του υποσέλιδου */
+  body[data-cat="pf"] #srcfoot { padding-left: 76px; }
   .pfrail { position: fixed; left: 14px; top: 50%; transform: translateY(-50%); z-index: 14; width: 58px; height: min(680px, calc(100vh - 40px)); flex-direction: column; align-items: center; gap: 10px; padding: 14px 0; border-radius: 22px;
     background: linear-gradient(180deg, rgba(40, 46, 128, .78) 0%, rgba(18, 21, 60, .88) 45%, rgba(12, 14, 38, .92) 100%); border: 1px solid rgba(130, 142, 255, .22);
     box-shadow: 0 0 0 1px rgba(110, 118, 255, .06), 0 20px 50px rgba(8, 10, 40, .6), inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: railin .4s cubic-bezier(.2, .8, .3, 1); }
@@ -1176,7 +1180,7 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
 #view-market[data-mkt="us"] .secchips, #view-market[data-mkt="c"] .secchips { display: none; }
 @media (max-width: 640px) {
   .navrow { position: fixed; left: 0; right: 0; bottom: 0; z-index: 16; display: flex; gap: 2px; padding: 6px max(6px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -8px 26px rgba(0, 0, 0, .3); }
-  .navrow .cats, .navrow .extras, body[data-cat="pf"] .navrow .extras { display: contents !important; }
+  .navrow .cats, .navrow .extras { display: contents !important; }
   .navrow .cats { position: static; padding: 0; background: none; border: 0; box-shadow: none; }
   .navrow .cat, .navrow .xtra { order: 2; flex: 1 1 0; min-width: 0; width: auto; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px 4px; border: 0 !important; border-radius: 12px; background: none !important; box-shadow: none !important; font: 600 10.5px var(--font-body); color: var(--muted) !important; text-shadow: none; }
   .navrow .cat[data-cat="mk"] { order: 1; } .navrow #tab-heat { order: 2; } .navrow #tab-favs { order: 3; } .navrow #tab-tools { order: 4; } .navrow .cat[data-cat="pf"] { order: 5; }
@@ -1195,6 +1199,14 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
   .xlist .who b, .xlist .who span { display: block; max-width: 138px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (min-width: 641px) and (max-width: 1180px) { .xlist .who b, .xlist .who span { max-width: 120px; } }
+
+/* Στόχοι αφής στο κινητό: το αστέρι και οι σύνδεσμοι του υποσέλιδου ήταν κάτω
+   από 28 px και ήθελαν προσεκτικό πάτημα. */
+@media (max-width: 640px) {
+  .star { padding: 9px; font-size: 19px; }
+  .srcfoot { line-height: 2.1; }
+  .srcfoot a { display: inline-block; padding: 5px 0; }
+}
 </style>
 
 <div class="demo demo-band"><p id="banner"><strong>Στιγμιότυπο.</strong> Οι τιμές προέρχονται από το capital.gr (καθυστέρηση 15 λεπτών) και η κεφαλαιοποίηση με τα ονόματα από το euro2day.gr (23/10/2026, 12:58). Τα στοιχεία δεν ενημερώνονται αυτόματα και δεν αποτελούν επενδυτική πληροφόρηση.</p></div>
@@ -2100,6 +2112,13 @@ var EN_EXACT = {
   "Φόρτωση στοιχείων…": "Loading data…",
   "Φόρτωση ημερολογίου…": "Loading calendar…"
 };
+Object.assign(EN_EXACT, {
+  "Κλεισμένες θέσεις": "Closed positions",
+  "Οι συναλλαγές τίτλων που έχεις πουλήσει ολόκληρους.": "Transactions for holdings you sold in full.",
+  "Τίτλος": "Security",
+  "Πηγές: capital.gr, euro2day.gr": "Sources: capital.gr, euro2day.gr",
+  "είναι το": "is"
+});
 Object.assign(EN_EXACT, {"Διάγραμμα από το CoinGecko ή, αν δεν απαντά, από τη Binance.":"Chart from CoinGecko, or Binance when CoinGecko does not respond."});
 Object.assign(EN_EXACT, {"Κεφ/ση":"Mkt cap"});
 Object.assign(EN_EXACT, {"Διάγραμμα από το TradingView (σε USD).":"Chart from TradingView (in USD)."});
@@ -3366,9 +3385,11 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       });
   }
 
-  /* τιμή συναλλαγής σε €: αν το νόμισμα εμφάνισης είναι το ίδιο με αυτό που
-     γράφτηκε η τιμή, χρησιμοποιούμε ακριβώς την τιμή που πληκτρολογήθηκε */
-  function effP(t) { return t.pn != null && t.pc && t.pc === CUR ? t.pn / RATE : t.price; }
+  /* Τιμή συναλλαγής σε €: πάντα αυτή που αποθηκεύτηκε με την ισοτιμία της ημέρας
+     της συναλλαγής. Παλιότερα, όταν το νόμισμα εμφάνισης συνέπιπτε με αυτό που
+     πληκτρολογήθηκε, ξαναϋπολογιζόταν με τη ΣΗΜΕΡΙΝΗ ισοτιμία· έτσι το κέρδος
+     άλλαζε μόνο και μόνο επειδή ο χρήστης γύριζε την εμφάνιση από € σε $. */
+  function effP(t) { return t.price; }
   function holdings(src) {
     syncExt();
     var map = {}, realized = 0;
@@ -3617,7 +3638,10 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       pv += v; pc += c;
     });
     if (!pv && !pc) return;
-    H.value += pv; H.cost += pc; H.unreal = H.value - H.cost; H.prevValue = H.value - H.day; H.pv = pv; H.pc = pc;
+    /* Το H.prevValue μένει όπως ήταν, χωρίς τα perpetuals: το «Σήμερα» μετρά μόνο
+       μετοχές και crypto, οπότε αν το παρονομαστή τον φούσκωναν τα perpetuals,
+       το ποσοστό έβγαινε πολλαπλάσια μικρότερο από το πραγματικό. */
+    H.value += pv; H.cost += pc; H.unreal = H.value - H.cost; H.pv = pv; H.pc = pc;
     H.list.forEach(function (h) { h.weight = H.value ? h.value / H.value * 100 : 0; });
     H.list.sort(function (a, b) { return b.value - a.value; });
   }
@@ -3892,7 +3916,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
         if (p == null) p = h.row ? h.row.prev || h.price : h.price; else ok = true;
         v += h.qty * p;
       });
-      if (ok) out.push({ x: IT[i], v: v, c: H.cost });
+      /* το v αφήνει έξω τα perpetuals, άρα και το κόστος πρέπει να τα αφήνει */
+      if (ok) out.push({ x: IT[i], v: v, c: H.cost - (H.pc || 0) });
     }
     if (out.length) out[out.length - 1].v = H.value - (H.pv || 0);
     return out;
