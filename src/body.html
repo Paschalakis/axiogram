@@ -1188,6 +1188,13 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
   .navrow .cat[aria-pressed="true"] .ci, .navrow .xtra[aria-pressed="true"] .vi svg { color: var(--accent) !important; }
   .navrow .xtra .cnt { right: 18% !important; top: 0 !important; }
 }
+
+/* λίστα crypto/ΗΠΑ: να χωράει όλες τις στήλες χωρίς οριζόντια κύλιση στην οθόνη υπολογιστή */
+@media (min-width: 641px) {
+  .xlist td, .xlist th { padding-left: 8px !important; padding-right: 8px !important; white-space: nowrap; }
+  .xlist .who b, .xlist .who span { display: block; max-width: 138px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 641px) and (max-width: 1180px) { .xlist .who b, .xlist .who span { max-width: 120px; } }
 </style>
 
 <div class="demo demo-band"><p id="banner"><strong>Στιγμιότυπο.</strong> Οι τιμές προέρχονται από το capital.gr (καθυστέρηση 15 λεπτών) και η κεφαλαιοποίηση με τα ονόματα από το euro2day.gr (23/10/2026, 12:58). Τα στοιχεία δεν ενημερώνονται αυτόματα και δεν αποτελούν επενδυτική πληροφόρηση.</p></div>
@@ -2093,6 +2100,8 @@ var EN_EXACT = {
   "Φόρτωση στοιχείων…": "Loading data…",
   "Φόρτωση ημερολογίου…": "Loading calendar…"
 };
+Object.assign(EN_EXACT, {"Διάγραμμα από το CoinGecko ή, αν δεν απαντά, από τη Binance.":"Chart from CoinGecko, or Binance when CoinGecko does not respond."});
+Object.assign(EN_EXACT, {"Κεφ/ση":"Mkt cap"});
 Object.assign(EN_EXACT, {"Διάγραμμα από το TradingView (σε USD).":"Chart from TradingView (in USD)."});
 Object.assign(EN_EXACT, {"Επισκόπηση":"Overview","Μερίσματα":"Dividends","Σύμπτυξη ▴":"Collapse ▴","Άνοιγμα ▾":"Expand ▾","Συντομεύσεις ενοτήτων":"Section shortcuts"});
 Object.assign(EN_EXACT, {
@@ -4739,7 +4748,13 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   function fngTitle(c) { return String(c || "").replace(/\b\w/g, function (m) { return m.toUpperCase(); }); }
   function cmcObjs(doc) {
     var spk = (CSPARK && CSPARK.d) || {}, k = doc.cur === "USD" ? usdEur() : 1;   /* εσωτερικά σε €, όπως όλο το site */
-    return doc.c.map(function (c) {
+    /* λάθη δεδομένων του CMC: κεφαλαιοποίηση πάνω από του #1 ή μεταβολή > 100.000% */
+    var top = 0; doc.c.forEach(function (c) { if (c[4] === 1 && c[9]) top = c[9]; });
+    var rows = doc.c.filter(function (c) {
+      if (top && c[4] > 1 && c[9] > top) return false;
+      return ![c[6], c[7], c[8]].some(function (v) { return v != null && Math.abs(v) > 100000; });
+    });
+    return rows.map(function (c) {
       var sp = spk[c[1]];
       if (k !== 1) { c = c.slice(); c[5] = c[5] * k; c[9] = c[9] && c[9] * k; c[10] = c[10] && c[10] * k; if (sp) sp = sp.map(function (v) { return v * k; }); }
       return { id: c[1], cmc: c[0], symbol: String(c[2] || "").toLowerCase(), name: c[3], image: "https://s2.coinmarketcap.com/static/img/coins/64x64/" + c[0] + ".png", market_cap_rank: c[4], current_price: c[5],
@@ -4878,7 +4893,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     var t = isC ? (cg100At ? new Date(cg100At).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : "") : (USD_ && USD_.updated ? new Date(USD_.updated).toLocaleString(LOC, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
     document.getElementById("xnote").textContent = isC ? (CMCDOC && CG100 && CG100[0] && CG100[0].cmc ? "Τιμές από το CoinMarketCap, ανανέωση κάθε " + Math.max(1, Math.round((CMCDOC.every || 600) / 60)) + "′" : "Ζωντανές τιμές από το CoinGecko, ενημέρωση κάθε λεπτό") + (t ? " · τελευταία " + t : "") + "." : "Κατάταξη κατά κεφαλαιοποίηση (NYSE, Nasdaq), ενημέρωση κάθε ώρα" + (t ? " · τελευταία " + t : "") + ".";
     document.getElementById("xfoot").textContent = isC ? "Πάτα μια γραμμή για να ανοίξει στο CoinMarketCap ή το + για να την προσθέσεις στο Χαρτοφυλάκιο." : "Πάτα μια γραμμή για να ανοίξει στο Yahoo Finance ή το + για να την προσθέσεις στο Χαρτοφυλάκιο. Οι τιμές έχουν καθυστέρηση.";
-    var cols = [["", "", "starcol"], ["rank", "#", "l hide-s"], ["n", "Όνομα", "l"], ["p", "Τιμή", ""]].concat(isC ? [["h1", "1ω", "hide-s"]] : []).concat([["c", "24ω", ""], ["w", "7ημ", "hide-s"], ["m", "Κεφαλαιοποίηση", "hide-s"], ["v", isC ? "Όγκος 24ω" : "Όγκος", "hide-s"]]).concat(isC ? [["", "7 ημέρες", "hide-s"]] : []).concat([["", "", ""]]);
+    var cols = [["", "", "starcol"], ["rank", "#", "l hide-s"], ["n", "Όνομα", "l"], ["p", "Τιμή", ""]].concat(isC ? [["h1", "1ω", "hide-s"]] : []).concat([["c", "24ω", ""], ["w", "7ημ", "hide-s"], ["m", "Κεφ/ση", "hide-s"], ["v", isC ? "Όγκος 24ω" : "Όγκος", "hide-s"]]).concat(isC ? [["", "7 ημέρες", "hide-s"]] : []).concat([["", "", ""]]);
     document.getElementById("xhead").innerHTML = "<tr>" + cols.map(function (c) { var on = c[0] && XS.k === c[0]; return '<th class="' + c[2] + '"' + (c[0] ? ' data-xk="' + c[0] + '"' : "") + (on ? ' aria-sort="' + (XS.d > 0 ? "ascending" : "descending") + '"' : "") + ">" + c[1] + (on ? " " + (XS.d > 0 ? "▲" : "▼") : "") + "</th>"; }).join("") + "</tr>";
     if (q) items = items.filter(function (x) { return x.s.toLowerCase().indexOf(q) > -1 || x.n.toLowerCase().indexOf(q) > -1; });
     items.sort(function (a, b) { var k = XS.k; if (k === "n") return XS.d * a.n.localeCompare(b.n); var x = a[k], y = b[k]; if (x == null) return 1; if (y == null) return -1; return XS.d * (x - y); });
@@ -4887,7 +4902,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     if (!items.length && !q && isC && !cg100Err) { emp.innerHTML = skel(8); } else emp.textContent = items.length ? "" : q ? "Δεν βρέθηκε τίποτα." : isC ? (cg100Err ? "Οι τιμές crypto δεν είναι διαθέσιμες τώρα. Ξαναδοκιμάζω σε ένα λεπτό." : "Φόρτωση…") : "Η λίστα θα εμφανιστεί μετά την επόμενη ενημέρωση.";
     var xTot = items.length; if (isC && !q && xTot > xShown) items = items.slice(0, xShown);
     document.getElementById("xrows").innerHTML = items.map(function (x) {
-      var sp = x.sp && x.sp.length > 1 ? sparkHtml(x.sp.filter(function (_, i) { return i % Math.ceil(x.sp.length / 40) === 0; }).map(function (v) { return { y: v }; }), 110, 32) : "";
+      var sp = x.sp && x.sp.length > 1 ? sparkHtml(x.sp.filter(function (_, i) { return i % Math.ceil(x.sp.length / 40) === 0; }).map(function (v) { return { y: v }; }), 92, 30) : "";
       var fk = x.k + ":" + x.id;
       return '<tr tabindex="0" data-xid="' + esc(fk) + '"><td class="starcol"><button type="button" class="star" data-xstar="' + esc(fk) + '" aria-pressed="' + !!favs[fk] + '" aria-label="Αγαπημένο: ' + esc(x.s) + '">' + (favs[fk] ? "★" : "☆") + '</button></td><td class="l num hide-s" style="color:var(--muted)">' + x.rank + '</td><td class="l"><div class="who">' + logoBox(x.s, x.img) + "<div><b>" + esc(x.n) + "</b><span>" + esc(x.s + (x.sub ? " · " + x.sub : "")) + "</span></div></div></td>" +
         '<td class="num price" data-pk="' + esc(fk) + '" data-pv="' + x.p + '">' + fmtC(x.p) + "</td>" + (isC ? '<td class="num hide-s">' + pctCell(x.h1) + "</td>" : "") + '<td class="num">' + pctCell(x.c) + '</td><td class="num hide-s">' + pctCell(x.w) + '</td><td class="num hide-s">' + money(x.m) + '</td><td class="num hide-s">' + (x.vsh ? compactN(x.v) : money(x.v)) + "</td>" +
@@ -5005,11 +5020,23 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     XH[key] = "loading";
     fetch("https://api.coingecko.com/api/v3/coins/" + encodeURIComponent(cgIdOf(id)) + "/market_chart?vs_currency=eur&days=" + days)
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (j) {
-        XH[key] = (j.prices || []).map(function (p) { var d = new Date(p[0]); return { x: days === "1" ? d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(LOC, days === "365" ? { day: "2-digit", month: "2-digit", year: "numeric" } : { day: "2-digit", month: "2-digit" }) + (days === "7" ? " " + d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : ""), v: p[1] }; });
+      .then(function (j) { if (!j.prices || j.prices.length < 2) throw new Error("empty"); return j.prices; })
+      .catch(function () { return bnChart(id, days); })
+      .then(function (prices) {
+        XH[key] = prices.map(function (p) { var d = new Date(p[0]); return { x: days === "1" ? d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(LOC, days === "365" ? { day: "2-digit", month: "2-digit", year: "numeric" } : { day: "2-digit", month: "2-digit" }) + (days === "7" ? " " + d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : ""), v: p[1] }; });
       })
-      .catch(function () { XH[key] = null; })
+      .catch(function () { XH[key] = null; setTimeout(function () { if (XH[key] === null) delete XH[key]; }, 30000); })
       .then(function () { if (!drawer.hidden && xcur === "c:" + id && xRange === days) drawX(); });
+  }
+  /* εφεδρικά: κεριά της Binance (ζεύγος με USDT, δημόσια χωρίς κλειδί), μετατροπή σε € */
+  function bnChart(id, days) {
+    var it = xGet("c:" + id), sym = it && String(it.s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!sym) return Promise.reject(new Error("no symbol"));
+    var cfg = { "1": ["5m", 288], "7": ["1h", 168], "30": ["4h", 180], "365": ["1d", 365] }[days] || ["1h", 168];
+    var q = "/api/v3/klines?symbol=" + sym + "USDT&interval=" + cfg[0] + "&limit=" + cfg[1], k = usdEur();
+    function get(host) { return fetch(host + q).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    return get("https://data-api.binance.vision").catch(function () { return get("https://api.binance.com"); })
+      .then(function (a) { if (!a || a.length < 2) throw new Error("empty"); return a.map(function (x) { return [x[0], +x[4] * k]; }); });
   }
   function drawX() { return /^c:/.test(xcur || "") ? inUsd(drawX0) : drawX0(); }
   function drawX0() {
@@ -5059,7 +5086,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       chart +
       (k ? '<dl class="kv num">' + k + "</dl>" : "") +
       holdingLine(key) +
-      '<p class="note" style="margin:0">' + (isC ? (xk === "tv" ? "Διάγραμμα από το TradingView (σε USD)." : "Τιμές και διάγραμμα από το CoinGecko.") : "Τιμή με καθυστέρηση, ενημέρωση κάθε ώρα. Διάγραμμα από το TradingView.") + "</p>";
+      '<p class="note" style="margin:0">' + (isC ? (xk === "tv" ? "Διάγραμμα από το TradingView (σε USD)." : "Διάγραμμα από το CoinGecko ή, αν δεν απαντά, από τη Binance.") : "Τιμή με καθυστέρηση, ενημέρωση κάθε ώρα. Διάγραμμα από το TradingView.") + "</p>";
     document.getElementById("dclose").addEventListener("click", closeStock);
     if (isC) { if (xk === "line") drawX(); if (it.partial || !it.raw) loadFavCg(); }
     var xtv = document.getElementById("xtv");

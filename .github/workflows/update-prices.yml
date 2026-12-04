@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 # Μόνο μία εκτέλεση κάθε φορά. Αν τρέχει ήδη, η επόμενη περιμένει.
 concurrency:
@@ -39,6 +40,8 @@ jobs:
         run: pip install requests beautifulsoup4
 
       - name: Ενημέρωση τιμών κάθε 15 λεπτά όσο είναι ανοιχτή η αγορά
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "price-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -104,6 +107,13 @@ jobs:
             # Αναμονή μέχρι το επόμενο τέταρτο (+1 λεπτό)
             sleep $(( 900 - $(date +%s) % 900 + 60 ))
           done
+
+          # Αν σταματήσαμε λόγω ορίου χρόνου ενώ η αγορά είναι ακόμα ανοιχτή,
+          # ξεκινάμε μόνοι μας την επόμενη εκτέλεση (αλλιώς έμενε κενό ως το κλείσιμο).
+          if in_session; then
+            echo "Η αγορά είναι ακόμα ανοιχτή· ξεκινά νέα εκτέλεση."
+            gh workflow run update-prices.yml --ref main -R "$GITHUB_REPOSITORY" || echo "Η νέα εκκίνηση δεν πέρασε."
+          fi
 
           # Κόκκινο ✗ στο Actions αν ο τελευταίος γύρος απέτυχε
           [ $last_ok -eq 1 ]

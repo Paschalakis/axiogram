@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: update-crypto
@@ -44,3 +45,12 @@ jobs:
             sleep 15
           done
           exit 1
+
+      # Το GitHub ξεκινά τις προγραμματισμένες εκτελέσεις πολύ αραιά (2-3 φορές τη μέρα).
+      # Γι' αυτό κάθε εκτέλεση, όταν τελειώνει, ξεκινά μόνη της την επόμενη.
+      # (Αν υπάρχει ήδη μία σε αναμονή, το GitHub κρατά μόνο μία· δεν δημιουργούνται διπλές.)
+      - name: Εκκίνηση της επόμενης εκτέλεσης
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update-crypto.yml --ref main -R "$GITHUB_REPOSITORY" || echo "Η επόμενη εκκίνηση δεν πέρασε· θα συνεχίσει το πρόγραμμα του GitHub."
