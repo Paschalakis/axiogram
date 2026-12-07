@@ -190,4 +190,37 @@ if __name__ == "__main__":
         probe_feeds()
     if what in ("all", "hcmc2"):
         probe_hcmc2()
+    if what in ("all", "feeds2"):
+        probe_feeds2()
     print("\n\n— τέλος ανίχνευσης —")
+
+
+def probe_feeds2():
+    print("\n\n##################### RSS: ΑΝΑΛΥΤΙΚΑ #####################")
+    u = "https://athens.euronext.com/el/rss/issuer-announcements"
+    st, ct, final, body = head(u, "issuer-announcements")
+    items = re.findall(r"<item>(.*?)</item>", body, re.S)
+    print("\n--- ΠΛΗΡΕΣ XML 2 ITEMS ---")
+    for it in items[:2]:
+        print(it[:1500])
+        print("  ......")
+    withtick = 0
+    for it in items:
+        m = re.search(r"<hlxcd:company-ticker-symbol[^>]*>([^<]*)</hlxcd:company-ticker-symbol>", it)
+        if m and m.group(1).strip():
+            withtick += 1
+    print("\nitems:", len(items), "| με σύμβολο:", withtick)
+    print("ονόματα/σύμβολα:")
+    for it in items:
+        n = re.search(r"<hlxcd:company-name[^>]*>([^<]*)</hlxcd:company-name>", it)
+        t = re.search(r"<hlxcd:company-ticker-symbol[^>]*>([^<]*)</hlxcd:company-ticker-symbol>", it)
+        ti = re.search(r"<title>(.*?)</title>", it, re.S)
+        print("   [%s] %s | %s" % ((t.group(1) if t else "").strip(),
+                                   (n.group(1) if n else "—").strip()[:52],
+                                   " ".join((ti.group(1) if ti else "").split())[:70]))
+    print("\n--- ΔΟΚΙΜΗ ΠΑΛΑΙΟΤΕΡΩΝ (παράμετρος date) ---")
+    for q in ["?date=2026-11-20T00:00:00Z", "?page=1", "?items=100"]:
+        st2, ct2, fin2, b2 = head(u + q, "paging")
+        n2 = len(re.findall(r"<item>", b2))
+        f1 = re.search(r"<pubDate>([^<]+)</pubDate>", b2)
+        print("items:", n2, "| πρώτο pubDate:", f1.group(1) if f1 else "—")
