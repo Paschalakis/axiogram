@@ -266,6 +266,45 @@ def probe_hcmc3():
         break
 
 
+def probe_short_file():
+    print("\n\n##################### HCMC: ΤΟ ΑΡΧΕΙΟ #####################")
+    st, ct, final, html = head("http://www.hcmc.gr/el/shortselling1", "σελίδα")
+    m = re.findall(r'href="([^"]*short_positions[^"]*)"', html, re.I)
+    print("υποψήφια αρχεία:", m)
+    if not m:
+        return
+    import urllib.parse
+    url = urllib.parse.urljoin("http://www.hcmc.gr/", m[0].replace("&amp;", "&"))
+    url = urllib.parse.quote(url, safe=":/?&=%")
+    st2, ct2, fin2, raw = get(url)
+    print("αρχείο:", url)
+    print("status:", st2, "| type:", ct2, "| bytes:", len(raw))
+    print("πρώτα bytes:", raw[:60])
+    open("/tmp/short.bin", "wb").write(raw)
+    try:
+        import xlrd
+        bk = xlrd.open_workbook(file_contents=raw)
+        sh = bk.sheet_by_index(0)
+        print("xlrd: φύλλα", bk.nsheets, "| γραμμές", sh.nrows, "| στήλες", sh.ncols)
+        for r in range(min(12, sh.nrows)):
+            print("  ", [str(sh.cell_value(r, c))[:28] for c in range(min(8, sh.ncols))])
+        return
+    except Exception as e:
+        print("xlrd:", e)
+    try:
+        import openpyxl, io
+        wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True)
+        ws = wb[wb.sheetnames[0]]
+        print("openpyxl: φύλλα", wb.sheetnames)
+        for i, row in enumerate(ws.iter_rows(max_row=12, max_col=8, values_only=True)):
+            print("  ", [str(x)[:28] for x in row])
+        return
+    except Exception as e:
+        print("openpyxl:", e)
+    t = text(raw)
+    print("ως κείμενο, πρώτα 800:", t[:800])
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("all", "athex"):
@@ -282,5 +321,7 @@ if __name__ == "__main__":
         probe_yahoo()
     if what in ("all", "hcmc3"):
         probe_hcmc3()
+    if what in ("all", "shortfile"):
+        probe_short_file()
     print("\n\n— τέλος ανίχνευσης —")
 
