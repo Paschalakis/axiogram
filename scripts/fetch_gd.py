@@ -22,10 +22,34 @@ def sig(v):
     return round(v, 2)
 
 
+def fetch_stooq():
+    """Το Stooq δίνει όλο το ιστορικό σε CSV, χωρίς cookies και κλειδιά."""
+    r = requests.get("https://stooq.com/q/d/l/", params={"s": "^ath", "i": "d"},
+                     headers=UA, timeout=40)
+    print("stooq:", r.status_code, len(r.content), repr(r.text[:60]))
+    if r.status_code != 200 or "Date,Open" not in r.text[:200]:
+        return None
+    days, vals = [], []
+    for line in r.text.splitlines()[1:]:
+        p = line.split(",")
+        if len(p) < 5:
+            continue
+        try:
+            d = datetime.strptime(p[0], "%Y-%m-%d").date()
+            v = float(p[4])
+        except Exception:
+            continue
+        if v > 0:
+            days.append(d)
+            vals.append(sig(v))
+    return (days, vals) if len(days) > 200 else None
+
+
 def fetch(sym):
     r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/" + sym,
                      params={"period1": 0, "period2": int(time.time()) + 86400, "interval": "1d"},
                      headers=UA, timeout=30)
+    print("yahoo", sym + ":", r.status_code, repr(r.text[:80]))
     res = (r.json().get("chart", {}).get("result") or [None])[0]
     if not res or not res.get("timestamp"):
         return None
@@ -49,7 +73,14 @@ def fetch(sym):
 
 def main():
     got = None
-    for sym in CAND:
+    try:
+        got = fetch_stooq()
+    except Exception as e:
+        print("σφάλμα stooq", e)
+    if got:
+        print("βρέθηκε στο stooq ·", len(got[0]), "ημέρες,",
+              got[0][0].isoformat(), "→", got[0][-1].isoformat())
+    for sym in [] if got else CAND:
         try:
             got = fetch(sym)
         except Exception as e:

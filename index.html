@@ -1210,6 +1210,14 @@ body[data-cat="pf"] #view-portfolio .phead h2 { background: linear-gradient(90de
 }
 @media (max-width: 640px) { .aisearch { margin-left: 10px; flex: none; } .aisx { height: 34px; padding: 0 14px 0 11px; font-size: 14px; gap: 7px; } .aisx .gsic { width: 16px; height: 16px; } .aisx .gsk { display: none; } }
 @media (max-width: 360px) { #installbtn { display: none !important; } }
+/* απόδοση έναντι Γενικού Δείκτη */
+.bench .bgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 10px 0 4px; }
+.bench .bgrid > div { border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px; background: var(--card, rgba(24, 28, 62, .45)); }
+.bench .bgrid span { display: block; color: var(--mut); font-size: 12.5px; }
+.bench .bgrid b { display: block; font-size: 21px; font-weight: 700; letter-spacing: -.3px; margin-top: 2px; }
+.bench .bgrid i { display: block; font-style: normal; font-size: 13.5px; font-weight: 650; margin-top: 2px; }
+.bench .bverd { margin: 8px 0 10px; font-size: 15px; font-weight: 650; }
+@media (max-width: 420px) { .bench .bgrid b { font-size: 19px; } }
 /* διακριτική προτροπή εγκατάστασης (μόνο σε κινητά) */
 .ipbar { position: fixed; z-index: 17; left: 8px; right: 8px; bottom: calc(var(--navh, 0px) + 8px); display: none; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 -2px 10px rgba(0, 0, 0, .18), 0 18px 44px rgba(0, 0, 0, .5); }
 .ipbar[hidden] { display: none; }
@@ -2203,6 +2211,11 @@ var EN_EXACT = {
   "← Πίσω στη σύνδεση": "← Back to sign in",
   "Αποσύνδεση": "Sign out",
   "Διαγραφή λογαριασμού": "Delete account",
+  "Απόδοση έναντι Γενικού Δείκτη": "Performance vs the General Index",
+  "Το χαρτοφυλάκιό σου": "Your portfolio",
+  "Ίδιες κινήσεις στον δείκτη": "Same moves in the index",
+  "Η μέτρηση είναι χρηματοσταθμισμένη (XIRR): λαμβάνει υπόψη πότε έβαλες κάθε ποσό, όχι μόνο πόσο. Αφορά όλα τα χρήματα του χαρτοφυλακίου, και όσα πήγαν σε ξένες μετοχές ή crypto.": "This is a money-weighted return (XIRR): it accounts for when you put each amount in, not just how much. It covers all the money in the portfolio, including what went into foreign stocks or crypto.",
+  "Οι ετήσιες αποδόσεις εμφανίζονται μετά τους πρώτους τρεις μήνες· σε μικρότερο διάστημα βγάζουν παραπλανητικά νούμερα.": "Annualised returns appear after the first three months; over a shorter period they produce misleading numbers.",
   "Πολιτική απορρήτου": "Privacy policy",
   "Ημερήσιο δελτίο": "Daily market report",
   "Όλες οι μετοχές του Χ.Α.": "All Athens Exchange stocks",
@@ -2792,6 +2805,13 @@ Object.assign(EN_EXACT, {
 "Ο σύνδεσμος είναι στιγμιότυπο του σημερινού χαρτοφυλακίου με ζωντανές τιμές. Αν αλλάξεις θέσεις, φτιάξε νέο σύνδεσμο.": "The link is a snapshot of today's portfolio with live prices. If your holdings change, create a new link."
 });
 var EN_RX = [
+  [/^Έβαλες (.+) σε (\d+) κινήσεις από (.+?)(, και πήρες πίσω (.+?))?\. Η σύγκριση δείχνει πού θα ήσουν αν τα ίδια ποσά, τις ίδιες ημερομηνίες, είχαν πάει στον Γενικό Δείκτη\.$/,
+   function (all, a, n, d, _x, back) { return "You put in " + a + " across " + n + " moves since " + d + (back ? ", and took back " + back : "") + ". This shows where you would be if the same amounts, on the same dates, had gone into the General Index."; }],
+  [/^Είσαι μπροστά από τον δείκτη κατά (.+?)( \((.+) ποσοστιαίες μονάδες ετησίως\))?\.$/,
+   function (all, v, _x, pts) { return "You are ahead of the index by " + v + (pts ? " (" + pts + " percentage points a year)" : "") + "."; }],
+  [/^Είσαι πίσω από τον δείκτη κατά (.+?)( \((.+) ποσοστιαίες μονάδες ετησίως\))?\.$/,
+   function (all, v, _x, pts) { return "You are behind the index by " + v + (pts ? " (" + pts + " percentage points a year)" : "") + "."; }],
+  [/^(\S+)% ετησίως$/, "$1% a year"],
   [/^(\S+)% του χαρτοφυλακίου$/, "$1% of portfolio"],
   [/^απέχει (.+)$/, "$1 away"],
   [/^σε (\d+) ημέρες$/, "in $1 days"],
@@ -4292,6 +4312,95 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   /* ===== Ρίσκο μετοχών: μέγεθος εταιρείας, beta και συγκέντρωση ===== */
   var STK_B = [["l", "Μεγάλες εταιρείες", "#3fb67f", 0.5], ["m", "Μεσαίες", "#4b8bff", 1.8], ["s", "Μικρές", "#f2994a", 3.2], ["xs", "Πολύ μικρές", "#e5484d", 4.5], ["n", "Χωρίς στοιχεία", "#8a93a6", 3]];
   var stkAsked = false;
+  /* ===================== Απόδοση έναντι Γενικού Δείκτη ===================== */
+  /* Χρηματοσταθμισμένη απόδοση (XIRR): μετράει πότε μπήκαν τα λεφτά, όχι μόνο πόσα.
+     Και η ίδια μέτρηση για το «αν τα ίδια ποσά πήγαιναν στον δείκτη». */
+  var GDH = null, gdAsked = false, gdErr = false;
+  function loadGd(cb) {
+    if (GDH || gdAsked) { cb && cb(); return; }
+    gdAsked = true;
+    fetch("hist/GD.json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.c || !j.c.length) throw 0;
+      var d = new Date(j.d0 + "T00:00:00Z"), days = [d.getTime()], i;
+      for (i = 0; i < j.dd.length; i++) { d = new Date(d.getTime() + j.dd[i] * 864e5); days.push(d.getTime()); }
+      GDH = { t: days, c: j.c };
+    }).catch(function () { gdErr = true; }).then(function () { cb && cb(); });
+  }
+  function gdAt(ms) {
+    if (!GDH) return null;
+    var t = GDH.t, lo = 0, hi = t.length - 1;
+    if (ms <= t[0]) return GDH.c[0];
+    if (ms >= t[hi]) return GDH.c[hi];
+    while (lo < hi - 1) { var mid = (lo + hi) >> 1; if (t[mid] <= ms) lo = mid; else hi = mid; }
+    return GDH.c[lo];
+  }
+  function xirr(f) {
+    if (f.length < 2) return null;
+    var t0 = f[0].t, pos = false, neg = false, i;
+    for (i = 0; i < f.length; i++) { if (f[i].a > 0) pos = true; if (f[i].a < 0) neg = true; }
+    if (!pos || !neg) return null;
+    function npv(r) {
+      var s = 0;
+      for (var k = 0; k < f.length; k++) s += f[k].a / Math.pow(1 + r, (f[k].t - t0) / 31557600000);
+      return s;
+    }
+    var lo = -0.9999, hi = 20, flo = npv(lo), fhi = npv(hi);
+    if (!isFinite(flo) || !isFinite(fhi) || flo * fhi > 0) return null;
+    for (i = 0; i < 160; i++) {
+      var m = (lo + hi) / 2, fm = npv(m);
+      if (!isFinite(fm)) return null;
+      if (flo * fm <= 0) { hi = m; fhi = fm; } else { lo = m; flo = fm; }
+    }
+    return (lo + hi) / 2;
+  }
+  function pp(v) { return sgn(v) + nf2.format(Math.abs(v)); }
+  function benchHtml(H) {
+    var tx = txSel().filter(function (t) { return t.date && t.qty > 0 && effP(t) > 0; });
+    if (tx.length < 2 || !(H.value > 0)) return "";
+    if (!GDH) {
+      if (gdErr) return "";
+      loadGd(function () { renderPortfolio(); });
+      return "";
+    }
+    tx = tx.slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
+    var now = Date.now(), flows = [], bflows = [], units = 0, inv = 0, back = 0;
+    for (var i = 0; i < tx.length; i++) {
+      var t = tx[i], ms = Date.parse(t.date + "T12:00:00Z");
+      if (isNaN(ms) || ms > now) continue;
+      var amt = t.qty * effP(t), gv = gdAt(ms);
+      if (!gv) continue;
+      if (t.side === "sell") { flows.push({ t: ms, a: amt }); units -= amt / gv; back += amt; }
+      else { flows.push({ t: ms, a: -amt }); units += amt / gv; inv += amt; }
+    }
+    if (flows.length < 2 || inv <= 0) return "";
+    var first = flows[0].t, yrs = (now - first) / 31557600000;
+    var bval = units * GDH.c[GDH.c.length - 1];
+    bflows = flows.slice();
+    flows.push({ t: now, a: H.value });
+    bflows.push({ t: now, a: bval });
+    var mine = xirr(flows), bench = xirr(bflows);
+    var diff = H.value - bval, ahead = diff >= 0;
+    var fd = new Date(first), fdt = fd.toLocaleDateString(LOC, { month: "short", year: "numeric" });
+
+    var h = '<section class="panel bench"><div class="phead2"><h3>Απόδοση έναντι Γενικού Δείκτη</h3></div>';
+    h += '<p class="note">Έβαλες ' + eur(inv) + " σε " + tx.length + " κινήσεις από " + esc(fdt) +
+      (back > 0 ? ", και πήρες πίσω " + eur(back) : "") +
+      ". Η σύγκριση δείχνει πού θα ήσουν αν τα ίδια ποσά, τις ίδιες ημερομηνίες, είχαν πάει στον Γενικό Δείκτη.</p>";
+    h += '<div class="bgrid">';
+    h += '<div><span>Το χαρτοφυλάκιό σου</span><b>' + eur(H.value) + "</b>" +
+      (mine != null && yrs >= 0.25 ? '<i class="' + (mine >= 0 ? "up" : "dn") + '">' + pp(mine * 100) + "% ετησίως</i>" : "") + "</div>";
+    h += '<div><span>Ίδιες κινήσεις στον δείκτη</span><b>' + eur(bval) + "</b>" +
+      (bench != null && yrs >= 0.25 ? '<i class="' + (bench >= 0 ? "up" : "dn") + '">' + pp(bench * 100) + "% ετησίως</i>" : "") + "</div>";
+    h += "</div>";
+    h += '<p class="bverd ' + (ahead ? "up" : "dn") + '">' +
+      (ahead ? "Είσαι μπροστά από τον δείκτη κατά " : "Είσαι πίσω από τον δείκτη κατά ") + eur(Math.abs(diff)) +
+      (mine != null && bench != null && yrs >= 0.25
+        ? " (" + pp((mine - bench) * 100) + " ποσοστιαίες μονάδες ετησίως)" : "") + ".</p>";
+    if (yrs < 0.25) h += '<p class="note">Οι ετήσιες αποδόσεις εμφανίζονται μετά τους πρώτους τρεις μήνες· σε μικρότερο διάστημα βγάζουν παραπλανητικά νούμερα.</p>';
+    h += '<p class="note">Η μέτρηση είναι χρηματοσταθμισμένη (XIRR): λαμβάνει υπόψη πότε έβαλες κάθε ποσό, όχι μόνο πόσο. Αφορά όλα τα χρήματα του χαρτοφυλακίου, και όσα πήγαν σε ξένες μετοχές ή crypto.</p>';
+    return h + "</section>";
+  }
+
   function stockRiskHtml(H) {
     var ss = H.list.filter(function (h) { return (!isExt(h.sym) || /^f:/.test(h.sym)) && h.value > 0; });
     if (!ss.length) return "";
@@ -4868,7 +4977,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     hist = closedTx.length ? '<div class="dk dktable tablewrap pf-panel"><h2>Κλεισμένες θέσεις</h2><p class="note" style="margin:0 0 8px">Οι συναλλαγές τίτλων που έχεις πουλήσει ολόκληρους.</p><table class="txtab"><thead><tr><th class="l">Ημερομηνία</th><th class="l">Είδος</th><th class="l">Τίτλος</th><th class="hide-s">Τεμάχια</th><th class="hide-s">Τιμή</th><th>Σύνολο</th><th><span style="position:absolute;left:-9999px">Ενέργειες</span></th></tr></thead><tbody>' +
       closedTx.map(function (t) { return '<tr><td class="l num">' + fmtDate(t.date) + '</td><td class="l"><span class="side ' + (t.side === "sell" ? "sell" : "buy") + '">' + (t.side === "sell" ? "Πώληση" : "Αγορά") + '</span></td><td class="l"><b>' + esc(DS(t.sym)) + '</b></td><td class="num hide-s sens">' + fmtQty(t.qty) + '</td><td class="num hide-s">' + fmtC(effP(t)) + '</td><td class="num sens">' + eur(t.qty * effP(t)) + '</td><td class="txact"><button type="button" class="xbtn" data-edit="' + esc(t.id) + '"><span class="lgt">Επεξεργασία</span><span class="smt" aria-hidden="true">✎</span></button><button type="button" class="xbtn" data-del="' + esc(t.id) + '"><span class="lgt">Διαγραφή</span><span class="smt" aria-hidden="true">✕</span></button></td></tr>'; }).join("") +
       "</tbody></table></div>" : "";
-    pfBody.innerHTML = stats + table + scenarioHtml(H) + stockRiskHtml(H) + cryptoRiskHtml(H) + divHtml(H) + perpsHtml() + hist + '<p class="foot">Το κόστος υπολογίζεται με τη μέση τιμή αγοράς. Οι αξίες υπολογίζονται με τις τιμές της σελίδας (καθυστέρηση 15 λεπτών). Είναι εικονικό χαρτοφυλάκιο για παρακολούθηση, όχι επενδυτική συμβουλή.</p>';
+    pfBody.innerHTML = stats + table + scenarioHtml(H) + benchHtml(H) + stockRiskHtml(H) + cryptoRiskHtml(H) + divHtml(H) + perpsHtml() + hist + '<p class="foot">Το κόστος υπολογίζεται με τη μέση τιμή αγοράς. Οι αξίες υπολογίζονται με τις τιμές της σελίδας (καθυστέρηση 15 λεπτών). Είναι εικονικό χαρτοφυλάκιο για παρακολούθηση, όχι επενδυτική συμβουλή.</p>';
     scenUpdate();
     if (H.list.length) { H.list.forEach(function (h) { if (h.row) loadLong(h.row); }); pfDraw(H); }
     refreshCrypto(); hlRefresh();
