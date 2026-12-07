@@ -211,6 +211,39 @@ def probe_feeds2():
         print("items:", n2, "| πρώτο pubDate:", f1.group(1) if f1 else "—")
 
 
+def probe_yahoo():
+    import time as _t
+    try:
+        import requests
+    except Exception:
+        print("χωρίς requests")
+        return
+    UAH = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                         "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
+    s2 = requests.Session(); s2.headers.update(UAH)
+    try:
+        s2.get("https://fc.yahoo.com", timeout=15)
+    except Exception:
+        pass
+    print("\n\n##################### YAHOO ΔΕΙΚΤΗΣ #####################")
+    for sym in ["^GSPC", "GD.AT", "ATG.AT", "^ATG", "^ATH", "GD.ATH", "ETE.AT"]:
+        try:
+            r = s2.get("https://query1.finance.yahoo.com/v8/finance/chart/" + sym,
+                       params={"period1": 0, "period2": int(_t.time()) + 86400, "interval": "1d"},
+                       timeout=30)
+            body = r.text[:140].replace("\n", " ")
+            n = 0
+            try:
+                res = (r.json().get("chart", {}).get("result") or [None])[0]
+                n = len(res["timestamp"]) if res and res.get("timestamp") else 0
+            except Exception:
+                pass
+            print("%-8s %s | ημέρες: %s | %s" % (sym, r.status_code, n, body[:90]))
+        except Exception as e:
+            print("%-8s σφάλμα %s" % (sym, e))
+        _t.sleep(1.5)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("all", "athex"):
@@ -223,5 +256,7 @@ if __name__ == "__main__":
         probe_hcmc2()
     if what in ("all", "feeds2"):
         probe_feeds2()
+    if what in ("all", "yahoo"):
+        probe_yahoo()
     print("\n\n— τέλος ανίχνευσης —")
 
