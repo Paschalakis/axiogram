@@ -6970,6 +6970,19 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   }
   function authReady() { return !FIREBASE_CONFIG || window.claude || window.__authReady === true; }
   heroUpd(); setInterval(heroUpd, 1500);
+  /* σύνδεσμος από τις σελίδες /metoxes/: #m=ΣΥΜΒΟΛΟ ανοίγει κατευθείαν τη μετοχή */
+  (function () {
+    var m = /^#m=(.+)$/.exec(location.hash || "");
+    if (!m) return;
+    var want = fixSym(decodeURIComponent(m[1])), tries = 0;
+    var t = setInterval(function () {
+      if (++tries > 40) { clearInterval(t); return; }
+      if (!rows.length) return;
+      clearInterval(t);
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      openStock(want);
+    }, 250);
+  })();
   document.getElementById("heroX").addEventListener("click", function () { try { localStorage.setItem("agora-hero", "off"); } catch (e) {} heroUpd(); toast("Η σελίδα υποδοχής κρύφτηκε. Την ξανανοίγεις από τις Ρυθμίσεις."); });
   document.getElementById("setHero").addEventListener("change", function (e) {
     try { localStorage.setItem("agora-hero", e.target.checked ? "on" : "off"); localStorage.removeItem("agora-hero-off"); } catch (er) {}
