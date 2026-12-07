@@ -1638,6 +1638,7 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
   <footer class="srcfoot" id="srcfoot">
     <p><b>Πηγές δεδομένων.</b> Τιμές Χ.Α.: <a href="https://www.capital.gr" target="_blank" rel="noopener">capital.gr</a> · Κεφαλαιοποίηση: <a href="https://www.euro2day.gr" target="_blank" rel="noopener">euro2day.gr</a> · Διαγράμματα, μετοχές ΗΠΑ και θεμελιώδη: <a href="https://www.tradingview.com" target="_blank" rel="noopener">TradingView</a> και Yahoo Finance · Crypto: <a href="https://coinmarketcap.com/api/" target="_blank" rel="noopener">CoinMarketCap API</a> (εφεδρικά και διαγράμματα: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data provided by CoinGecko</a>) · Perpetuals: <a href="https://hyperliquid.xyz" target="_blank" rel="noopener">Hyperliquid</a> · Λογότυπα: <a href="https://brandfetch.com" target="_blank" rel="noopener">Brandfetch</a>.</p>
     <p>Οι τιμές έχουν καθυστέρηση έως 15 λεπτά και δίνονται μόνο για ενημέρωση. Δεν αποτελούν επενδυτική συμβουλή ούτε πρόταση αγοράς ή πώλησης. Τα σήματα και τα ονόματα ανήκουν στους κατόχους τους.</p>
+    <p class="srcc" id="srcMore" hidden><a href="deltio/">Ημερήσιο δελτίο</a> · <a href="metoxes/">Όλες οι μετοχές του Χ.Α.</a></p>
     <p class="srcc" id="srcLegal" hidden><a href="privacy.html">Πολιτική απορρήτου</a> · <a href="delete-account.html">Διαγραφή λογαριασμού</a></p>
     <p class="srcc">© <span id="srcY">2026</span> Axiogram</p>
   </footer>
@@ -2203,6 +2204,8 @@ var EN_EXACT = {
   "Αποσύνδεση": "Sign out",
   "Διαγραφή λογαριασμού": "Delete account",
   "Πολιτική απορρήτου": "Privacy policy",
+  "Ημερήσιο δελτίο": "Daily market report",
+  "Όλες οι μετοχές του Χ.Α.": "All Athens Exchange stocks",
   "Πάτα ξανά για οριστική διαγραφή": "Tap again to delete permanently",
   "Θα σβηστούν ο λογαριασμός, το χαρτοφυλάκιο και τα αγαπημένα σου. Δεν αναιρείται.": "Your account, portfolio and favourites will be deleted. This cannot be undone.",
   "Αποθηκεύουμε μόνο το email σου (ή το όνομα του λογαριασμού Google) και τις εικονικές συναλλαγές και τα αγαπημένα σου, ώστε να τα βλέπεις από κάθε συσκευή. Δεν τα βλέπει κανείς άλλος και δεν χρησιμοποιούνται για διαφήμιση. Μπορείς να διαγράψεις τον λογαριασμό σου όποτε θες από αυτό εδώ το παράθυρο.": "We store only your email (or Google account name) and your virtual transactions and favourites, so you can see them on every device. No one else sees them and they are not used for advertising. You can delete your account at any time from this window.",
@@ -7400,7 +7403,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   cfgApply();
   try { document.getElementById("srcY").textContent = new Date().getFullYear(); } catch (e) {}
   /* οι νομικές σελίδες υπάρχουν μόνο στο δημόσιο site */
-  try { if (FIREBASE_CONFIG && !window.claude) document.getElementById("srcLegal").hidden = false; } catch (e) {}
+  try { if (FIREBASE_CONFIG && !window.claude) { document.getElementById("srcLegal").hidden = false; document.getElementById("srcMore").hidden = false; } } catch (e) {}
   if (typeof fetch === "function" && /^https?:/.test(location.protocol) && !window.claude && FIREBASE_CONFIG) {
     fetch("https://firestore.googleapis.com/v1/projects/agora-athinon/databases/(default)/documents/site/config?key=" + FIREBASE_CONFIG.apiKey, { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : r.status === 404 ? { none: 1 } : null; })

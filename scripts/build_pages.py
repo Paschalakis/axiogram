@@ -364,6 +364,15 @@ def main():
     for s in stocks:
         sm.append(f"<url><loc>{SITE}/metoxes/{final[s['sym']]}/</loc><lastmod>{today}</lastmod>"
                   "<changefreq>daily</changefreq><priority>0.7</priority></url>")
+    # ημερήσια δελτία
+    dd = os.path.join(D, "deltio")
+    if os.path.isdir(dd):
+        days = sorted([x for x in os.listdir(dd) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", x)], reverse=True)
+        if days:
+            sm.append(f"<url><loc>{SITE}/deltio/</loc><lastmod>{days[0]}</lastmod>"
+                      "<changefreq>daily</changefreq><priority>0.8</priority></url>")
+        for x in days[:200]:
+            sm.append(f"<url><loc>{SITE}/deltio/{x}/</loc><lastmod>{x}</lastmod><priority>0.5</priority></url>")
     sm.append("</urlset>")
     write_if_changed(os.path.join(D, "sitemap.xml"), "\n".join(sm) + "\n")
 

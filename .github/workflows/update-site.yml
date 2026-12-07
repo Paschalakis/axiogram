@@ -1,0 +1,40 @@
+name: Δελτίο και σελίδες μετοχών
+
+# Εφεδρεία: κανονικά το δελτίο το βγάζει η «Ενημέρωση τιμών» μόλις κλείσει η
+# συνεδρίαση. Αν εκείνη η εκτέλεση κοπεί, το αναλαμβάνει αυτό εδώ.
+
+on:
+  schedule:
+    - cron: "17 17 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Παραγωγή και αποθήκευση
+        run: |
+          git config user.name "site-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/build_digest.py
+          python scripts/build_pages.py
+          git add deltio metoxes sitemap.xml robots.txt
+          if git diff --cached --quiet; then echo "Καμία αλλαγή."; exit 0; fi
+          git commit -qm "Δελτίο και σελίδες μετοχών $(TZ=Europe/Athens date +'%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git push -q origin HEAD:main && exit 0
+            git fetch -q origin main && git rebase -q origin/main || true
+            sleep 8
+          done
+          exit 1

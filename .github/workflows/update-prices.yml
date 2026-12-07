@@ -109,6 +109,32 @@ jobs:
           # Κόκκινο ✗ στο Actions αν ο τελευταίος γύρος απέτυχε
           [ $last_ok -eq 1 ]
 
+      - name: Ημερήσιο δελτίο και σελίδες μετοχών
+        # Τρέχει μόνο μετά το κλείσιμο, στην εκτέλεση που έμεινε ανοιχτή ως το τέλος
+        # της συνεδρίασης. Αν η εκτέλεση κόπηκε νωρίτερα, το αναλαμβάνει η επόμενη.
+        if: always()
+        run: |
+          dow=$(TZ=Europe/Athens date +%u)
+          hm=$((10#$(TZ=Europe/Athens date +%H%M)))
+          if [ "$dow" -gt 5 ] || [ "$hm" -lt 1725 ]; then
+            echo "Δεν έκλεισε ακόμα η συνεδρίαση· το δελτίο βγαίνει αργότερα."
+            exit 0
+          fi
+          git config user.name "price-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main || { sleep 10; continue; }
+            python scripts/build_digest.py || exit 1
+            python scripts/build_pages.py || exit 1
+            git add deltio metoxes sitemap.xml robots.txt
+            if git diff --cached --quiet; then echo "Καμία αλλαγή."; exit 0; fi
+            git commit -qm "Ημερήσιο δελτίο $(TZ=Europe/Athens date +'%Y-%m-%d')"
+            git push -q origin HEAD:main && exit 0
+            echo "Η αποθήκευση δεν πέρασε (προσπάθεια $i)."
+            sleep 10
+          done
+          exit 1
+
       - name: Εκκίνηση της επόμενης εκτέλεσης
         # Ξεχωριστό βήμα με if: always(): αν το προηγούμενο βήμα σκοτωθεί από το
         # όριο χρόνου ή τερματιστεί ο runner, η αλυσίδα πρέπει να συνεχίσει.

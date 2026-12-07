@@ -180,21 +180,6 @@ def probe_hcmc2():
         head(u, "εναλλακτικό")
 
 
-if __name__ == "__main__":
-    what = sys.argv[1] if len(sys.argv) > 1 else "all"
-    if what in ("all", "athex"):
-        probe_athex()
-    if what in ("all", "hcmc"):
-        probe_hcmc()
-    if what in ("all", "feeds"):
-        probe_feeds()
-    if what in ("all", "hcmc2"):
-        probe_hcmc2()
-    if what in ("all", "feeds2"):
-        probe_feeds2()
-    print("\n\n— τέλος ανίχνευσης —")
-
-
 def probe_feeds2():
     print("\n\n##################### RSS: ΑΝΑΛΥΤΙΚΑ #####################")
     u = "https://athens.euronext.com/el/rss/issuer-announcements"
@@ -224,3 +209,19 @@ def probe_feeds2():
         n2 = len(re.findall(r"<item>", b2))
         f1 = re.search(r"<pubDate>([^<]+)</pubDate>", b2)
         print("items:", n2, "| πρώτο pubDate:", f1.group(1) if f1 else "—")
+
+
+if __name__ == "__main__":
+    what = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if what in ("all", "athex"):
+        probe_athex()
+    if what in ("all", "hcmc"):
+        probe_hcmc()
+    if what in ("all", "feeds"):
+        probe_feeds()
+    if what in ("all", "hcmc2"):
+        probe_hcmc2()
+    if what in ("all", "feeds2"):
+        probe_feeds2()
+    print("\n\n— τέλος ανίχνευσης —")
+
