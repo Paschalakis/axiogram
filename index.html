@@ -5374,9 +5374,20 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   function pctCell(v) { return v == null || isNaN(v) ? '<span class="chg flat">—</span>' : chgHtml(v); }
   var xShown = 100;
   document.addEventListener("click", function (e) { if (e.target.closest("#xMore")) { xShown += 100; renderX(); } });
-  /* τα crypto εμφανίζονται σε δολάρια (το χαρτοφυλάκιο μένει στο νόμισμα του χρήστη) */
+  /* Κάθε αγορά στο δικό της νόμισμα: ελληνικές μετοχές σε ευρώ, crypto και
+     αμερικανικές μετοχές σε δολάρια. Το χαρτοφυλάκιο μένει στο νόμισμα που
+     έχει διαλέξει ο χρήστης, γιατί εκεί αθροίζονται όλα μαζί. */
   function inUsd(fn) { var r = RATE, c = CS; RATE = 1 / usdEur(); CS = " $"; try { return fn(); } finally { RATE = r; CS = c; } }
-  function renderX() { return mkt === "c" ? inUsd(renderX0) : renderX0(); }
+  /* true για ό,τι δείχνουμε σε δολάρια: crypto και ξένες μετοχές με τιμή σε USD
+     (μια μετοχή του Λονδίνου σε λίρες μένει στο δικό της νόμισμα) */
+  function curOf(key, fn) { return usdKey(key) ? inUsd(fn) : fn(); }
+  function usdKey(key) {
+    if (/^c:/.test(key || "")) return true;
+    if (!/^f:/.test(key || "")) return false;
+    var it = xGet(key);
+    return !it || !it.ncur || it.ncur === "USD";
+  }
+  function renderX() { return mkt === "gr" ? renderX0() : inUsd(renderX0); }
   function renderX0() {
     var box = document.getElementById("xlist"), vm = document.getElementById("view-market");
     vm.setAttribute("data-mkt", mkt);
@@ -5449,7 +5460,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       return '<div class="panel tablewrap"><h3>' + g[1] + '</h3><table><thead><tr><th class="starcol"></th><th class="l">Όνομα</th><th>Τιμή</th><th>24ω</th><th class="hide-s">7ημ</th><th class="hide-s">Κεφαλαιοποίηση</th><th></th></tr></thead><tbody>' +
         items.map(function (x) {
           var fk = x.k + ":" + x.id;
-          return '<tr tabindex="0" data-xid="' + esc(fk) + '"><td class="starcol"><button type="button" class="star" data-xstar="' + esc(fk) + '" aria-pressed="true" aria-label="Αγαπημένο: ' + esc(x.s) + '">★</button></td><td class="l"><div class="who">' + logoBox(x.s, x.img) + "<div><b>" + esc(x.n) + "</b><span>" + esc(x.s + (x.sub ? " · " + x.sub : "")) + '</span></div></div></td><td class="num price" data-pk="' + esc(fk) + '" data-pv="' + x.p + '">' + (x.p == null ? "—" : fmtC(x.p)) + '</td><td class="num">' + pctCell(x.c) + '</td><td class="num hide-s">' + pctCell(x.w) + '</td><td class="num hide-s">' + (x.m ? money(x.m) : "—") + '</td><td><button type="button" class="xadd" data-xadd="1" title="Προσθήκη στο Χαρτοφυλάκιο" aria-label="Προσθήκη στο Χαρτοφυλάκιο: ' + esc(x.n) + '">+</button></td></tr>';
+          return '<tr tabindex="0" data-xid="' + esc(fk) + '"><td class="starcol"><button type="button" class="star" data-xstar="' + esc(fk) + '" aria-pressed="true" aria-label="Αγαπημένο: ' + esc(x.s) + '">★</button></td><td class="l"><div class="who">' + logoBox(x.s, x.img) + "<div><b>" + esc(x.n) + "</b><span>" + esc(x.s + (x.sub ? " · " + x.sub : "")) + '</span></div></div></td><td class="num price" data-pk="' + esc(fk) + '" data-pv="' + x.p + '">' + (x.p == null ? "—" : curOf(fk, function () { return fmtC(x.p); })) + '</td><td class="num">' + pctCell(x.c) + '</td><td class="num hide-s">' + pctCell(x.w) + '</td><td class="num hide-s">' + (x.m ? curOf(fk, function () { return money(x.m); }) : "—") + '</td><td><button type="button" class="xadd" data-xadd="1" title="Προσθήκη στο Χαρτοφυλάκιο" aria-label="Προσθήκη στο Χαρτοφυλάκιο: ' + esc(x.n) + '">+</button></td></tr>';
         }).join("") + "</tbody></table></div>";
     }).join("");
     loadFavCg();
@@ -5534,7 +5545,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     return get("https://data-api.binance.vision").catch(function () { return get("https://api.binance.com"); })
       .then(function (a) { if (!a || a.length < 2) throw new Error("empty"); return a.map(function (x) { return [x[0], +x[4] * k]; }); });
   }
-  function drawX() { return /^c:/.test(xcur || "") ? inUsd(drawX0) : drawX0(); }
+  function drawX() { return usdKey(xcur) ? inUsd(drawX0) : drawX0(); }
   function drawX0() {
     var box = document.getElementById("xchart"); if (!box || !xcur) return;
     var id = xcur.slice(2), d = XH[id + "|" + xRange];
@@ -5546,12 +5557,12 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       var cc = calcInd(d.map(function (p) { return p.v; }));
       xi = { ma50: IND.ma50 ? cc.ma50 : null, ma200: IND.ma200 ? cc.ma200 : null, bu: IND.bb ? cc.bu : null, bl: IND.bb ? cc.bl : null, rsi: IND.rsi ? cc.rsi : null };
     }
-    lineChart(box, d, /^c:/.test(xcur || "") ? function (v) { return inUsd(function () { return fmtC(v); }); } : function (v) { return fmtC(v); }, xi);
+    lineChart(box, d, usdKey(xcur) ? function (v) { return inUsd(function () { return fmtC(v); }); } : function (v) { return fmtC(v); }, xi);
     if (xr) xr.innerHTML = xi && xi.rsi ? rsiSvg(xi.rsi, 560, 6, 34) : "";
     var ch = (d[d.length - 1].v / d[0].v - 1) * 100, ro = document.getElementById("xro");
     if (ro) ro.innerHTML = chgHtml(ch) + ' <span style="color:var(--muted)">στο διάστημα</span>';
   }
-  function paintX() { return /^c:/.test(xcur || "") ? inUsd(paintX0) : paintX0(); }
+  function paintX() { return usdKey(xcur) ? inUsd(paintX0) : paintX0(); }
   function paintX0() {
     var it = xGet(xcur); if (!it) return;
     var isC = it.k === "c", key = xcur, r = it.raw || {};
@@ -5567,7 +5578,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     if (isC && r.max_supply) k += kv("Μέγιστη προσφορά", compactN(r.max_supply) + " " + esc(it.s));
     if (!isC && it.sec) k += kv("Κλάδος", esc(it.sec));
     if (!isC && it.sub) k += kv("Χρηματιστήριο", esc(it.sub));
-    if (!isC && it.np != null) k += kv("Τιμή σε " + esc(it.ncur || "USD"), nf2.format(it.np) + " " + (it.ncur && it.ncur !== "USD" ? esc(it.ncur) : "$"));
+    if (!isC && it.np != null && !(usdKey(key) && (!it.ncur || it.ncur === "USD"))) k += kv("Τιμή σε " + esc(it.ncur || "USD"), nf2.format(it.np) + " " + (it.ncur && it.ncur !== "USD" ? esc(it.ncur) : "$"));
     var tv = TV_ON ? (isC ? cryptoTv(it.s) : tvSymbol(it.id)) : null;
     var xk = isC && tv && xKind === "tv" ? "tv" : "line";
     var chart = isC
@@ -7006,7 +7017,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   window.__homeSet = function (h) { if (!h) return; var n = normHome(h); if (JSON.stringify(n) === JSON.stringify(HOME)) return; HOME = n; lsSet("agora-home", HOME); applySections(); renderDash(); };
   function dashCard(id, title, body, more) { return '<article class="dk dw" data-dw="' + id + '"><div class="dwh"><h3>' + title + "</h3>" + (more || "") + "</div>" + body + "</article>"; }
   function miniRow(key, lab, name, logo, p, c) {
-    return '<button type="button" class="dwr" data-hk="' + esc(key) + '">' + logo + '<span class="cn"><b>' + esc(lab) + "</b><span>" + esc(name || "") + '</span></span><span class="num dwp" data-pk="' + esc(key) + '" data-pv="' + (p == null ? "" : p) + '">' + (p == null ? "—" : fmtP(p)) + "</span>" + (c == null ? '<span class="note">—</span>' : chgHtml(c)) + "</button>";
+    return '<button type="button" class="dwr" data-hk="' + esc(key) + '">' + logo + '<span class="cn"><b>' + esc(lab) + "</b><span>" + esc(name || "") + '</span></span><span class="num dwp" data-pk="' + esc(key) + '" data-pv="' + (p == null ? "" : p) + '">' + (p == null ? "—" : curOf(key, function () { return fmtP(p); })) + "</span>" + (c == null ? '<span class="note">—</span>' : chgHtml(c)) + "</button>";
   }
   function dwPf() {
     if (!txns.length && !wallets.length) return dashCard("pf", "Χαρτοφυλάκιο", '<p class="note">Πρόσθεσε την πρώτη σου συναλλαγή για να βλέπεις εδώ την αξία και την πορεία του.</p><button type="button" class="btn primary" data-dgo="pfadd">+ Προσθήκη συναλλαγής</button>');
