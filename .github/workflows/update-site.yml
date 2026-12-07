@@ -24,10 +24,13 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Εγκατάσταση βιβλιοθηκών
-        run: pip install requests
+        run: pip install requests xlrd
       - name: Ιστορικό Γενικού Δείκτη
         continue-on-error: true
         run: python scripts/fetch_gd.py
+      - name: Ανοιχτές θέσεις short
+        continue-on-error: true
+        run: python scripts/fetch_short.py
       - name: Παραγωγή και αποθήκευση
         run: |
           git config user.name "site-bot"
@@ -36,6 +39,8 @@ jobs:
           python scripts/build_pages.py
           git add deltio metoxes sitemap.xml robots.txt
           [ -f hist/GD.json ] && git add hist/GD.json || true
+          [ -f short.json ] && git add short.json || true
+          [ -d anakoinoseis ] && git add anakoinoseis || true
           if git diff --cached --quiet; then echo "Καμία αλλαγή."; exit 0; fi
           git commit -qm "Δελτίο και σελίδες μετοχών $(TZ=Europe/Athens date +'%Y-%m-%d %H:%M')"
           for i in 1 2 3; do
