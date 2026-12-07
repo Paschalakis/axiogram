@@ -244,6 +244,28 @@ def probe_yahoo():
         _t.sleep(1.5)
 
 
+def probe_hcmc3():
+    print("\n\n##################### HCMC: ΑΝΟΙΚΤΕΣ ΠΩΛΗΣΕΙΣ #####################")
+    for u in ["http://www.hcmc.gr/el/shortselling1",
+              "https://www.hcmc.gr/el/shortselling1",
+              "http://www.hcmc.gr/en/shortselling1",
+              "http://www.hcmc.gr/el/"]:
+        st, ct, final, html = head(u, "ανοικτές πωλήσεις")
+        if not html:
+            continue
+        print("μήκος κειμένου:", len(html))
+        for pat, lab in [(r'\.xlsx?|\.csv|\.pdf', "αρχεία"),
+                         (r'short|arnitik|αρνητικ|position', "σύνδεσμοι short")]:
+            ls = links(html, pat, 25)
+            print(lab + ":")
+            for l in ls:
+                print("   ", l[:170])
+        print("πίνακας:", "ναι" if re.search(r'<table', html, re.I) else "όχι")
+        for t in titles(html, 14):
+            print("   -", t[:120])
+        break
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("all", "athex"):
@@ -258,5 +280,7 @@ if __name__ == "__main__":
         probe_feeds2()
     if what in ("all", "yahoo"):
         probe_yahoo()
+    if what in ("all", "hcmc3"):
+        probe_hcmc3()
     print("\n\n— τέλος ανίχνευσης —")
 
