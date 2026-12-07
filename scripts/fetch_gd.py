@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import safe  # noqa: E402
 
 CAND = ["GD.AT", "^ATG", "ATG.AT", "^GD.AT"]
-UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 
 
@@ -50,18 +50,21 @@ SESS.headers.update(UA)
 
 
 def warm():
-    """Το Yahoo κόβει τα αιτήματα χωρίς cookie· η ίδια διαδικασία με το fetch_foreign."""
+    """Μια κλήση-μάρτυρας: αν περάσει, η σύνδεση με το Yahoo είναι καθαρή."""
     try:
-        SESS.get("https://fc.yahoo.com", timeout=15)
-    except Exception:
-        pass
-    return ""
+        r = SESS.get("https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC",
+                     params={"range": "5d", "interval": "1d"}, timeout=30)
+        print("έλεγχος Yahoo (^GSPC):", r.status_code)
+        return r.status_code == 200
+    except Exception as e:
+        print("έλεγχος Yahoo απέτυχε:", e)
+        return False
 
 
 def fetch(sym, crumb=""):
     r = SESS.get("https://query1.finance.yahoo.com/v8/finance/chart/" + sym,
                  params={"period1": 0, "period2": int(time.time()) + 86400,
-                         "interval": "1d"}, timeout=30)
+                         "interval": "1d", "events": "split"}, timeout=30)
     print("yahoo", sym + ":", r.status_code, repr(r.text[:80]))
     res = (r.json().get("chart", {}).get("result") or [None])[0]
     if not res or not res.get("timestamp"):
