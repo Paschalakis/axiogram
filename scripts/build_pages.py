@@ -10,7 +10,7 @@ import json
 import os
 import re
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 
 D = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(D, "metoxes")
@@ -301,6 +301,140 @@ def index_page(rows, bysec):
     return "\n".join(h)
 
 
+# --------------------------------------------------------------------- ανακοινώσεις
+ANN_KINDS = {
+    "own": ("idies-metoches", "Αγορές ιδίων μετοχών",
+            "Ποιες εισηγμένες του Χρηματιστηρίου Αθηνών αγοράζουν δικές τους μετοχές, "
+            "μέρα με τη μέρα, από τις επίσημες ανακοινώσεις τους.",
+            "Όταν μια εταιρεία αγοράζει δικές της μετοχές, το ανακοινώνει υποχρεωτικά. "
+            "Οι ανακοινώσεις αυτές δημοσιεύονται μία-μία και δεν τις βλέπει κανείς συγκεντρωμένες. "
+            "Εδώ είναι όλες μαζί, με σύνδεσμο στην πηγή."),
+    "insider": ("ypochrea-prosopa", "Συναλλαγές υπόχρεων προσώπων",
+                "Τι μετοχές αγοράζουν και πουλάνε διοικητικά στελέχη και βασικοί μέτοχοι "
+                "εισηγμένων του Χ.Α., από τις γνωστοποιήσεις του άρθρου 19.",
+                "Διοικητικά στελέχη και πρόσωπα που συνδέονται μαζί τους είναι υποχρεωμένα "
+                "να γνωστοποιούν τις συναλλαγές τους στις μετοχές της εταιρείας τους "
+                "(άρθρο 19 του Κανονισμού ΕΕ 596/2014). Εδώ είναι μαζεμένες."),
+}
+
+
+def upd_gr(s):
+    try:
+        d = datetime.strptime(s, "%Y-%m-%dT%H:%MZ")
+        return f"{d.day}/{d.month}/{d.year}, {d.hour:02d}:{d.minute:02d} UTC"
+    except Exception:
+        return s
+
+
+def ann_date(ts):
+    try:
+        return datetime.fromtimestamp(ts, timezone.utc).strftime("%d/%m/%Y")
+    except Exception:
+        return ""
+
+
+def ann_pages(stocks, ann, final):
+    """Μία σελίδα ανά κατηγορία ανακοινώσεων, συν τη σελίδα-κατάλογο."""
+    if not ann or not ann.get("a"):
+        return 0
+    base = ann.get("base", "")
+    names = {}
+    for st in stocks:
+        names[st["sym"]] = st.get("name") or st["sym"]
+    changed = 0
+    for k, (sl, title, desc, intro) in ANN_KINDS.items():
+        rows = [a for a in ann["a"] if a[2] == k][:400]
+        if not rows:
+            continue
+        h = []
+        a = h.append
+        a('<!doctype html>\n<html lang="el">\n<head>\n<meta charset="utf-8">')
+        a('<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">')
+        a(f"<title>{esc(title)} — Χρηματιστήριο Αθηνών | Axiogram</title>")
+        a(f'<meta name="description" content="{esc(desc)}">')
+        a(f'<link rel="canonical" href="{SITE}/anakoinoseis/{sl}/">')
+        a('<meta name="theme-color" content="#1a1a35">')
+        a('<link rel="icon" type="image/png" sizes="32x32" href="../../icons/favicon-32.png">')
+        a(f'<meta property="og:title" content="{esc(title)} — Χρηματιστήριο Αθηνών">')
+        a(f'<meta property="og:description" content="{esc(desc)}">')
+        a('<link rel="stylesheet" href="../a.css">')
+        a("</head>\n<body>\n<div class=\"wrap\">")
+        a('<div class="top"><a class="brand" href="../../"><span class="dot"></span>Axiogram</a>'
+          '<a href="../">Όλες οι ανακοινώσεις</a></div>')
+        a(f"<h1>{esc(title)}</h1>")
+        a(f"<p>{esc(intro)}</p>")
+        a(f'<p class="upd">Τελευταία ενημέρωση: {esc(upd_gr(ann.get("updated", "")))} · πηγή: Euronext Athens</p>')
+        a("<table><thead><tr><th>Ημερομηνία</th><th>Εταιρεία</th><th>Ανακοίνωση</th></tr></thead><tbody>")
+        for ts, sym, _k, ttl, slg in rows:
+            nm = names.get(sym, sym or "—")
+            cell = esc(nm)
+            if sym and sym in final:
+                cell = f'<a href="../../metoxes/{final[sym]}/">{esc(nm)}</a>'
+            url = slg if slg.startswith("http") else base + slg
+            a(f'<tr><td class="dt">{ann_date(ts)}</td><td class="co">{cell}</td>'
+              f'<td class="ti"><a href="{esc(url)}" target="_blank" rel="noopener nofollow">{esc(ttl)}</a></td></tr>')
+        a("</tbody></table>")
+        a('<p class="note">Οι τίτλοι και οι σύνδεσμοι προέρχονται από τις επίσημες ανακοινώσεις '
+          "των εισηγμένων στο Euronext Athens. Πάτα τον τίτλο για να διαβάσεις την ανακοίνωση στην πηγή.</p>")
+        a('<p><a class="go" href="../../">Δες τη ζωντανή αγορά</a></p>')
+        a("<footer><p>Ενημερωτικό περιεχόμενο. Δεν αποτελεί επενδυτική συμβουλή "
+          "ούτε πρόταση αγοράς ή πώλησης.</p></footer></div>\n</body>\n</html>\n")
+        if write_if_changed(os.path.join(D, "anakoinoseis", sl, "index.html"), "\n".join(h)):
+            changed += 1
+
+    # σελίδα-κατάλογος
+    h = []
+    a = h.append
+    a('<!doctype html>\n<html lang="el">\n<head>\n<meta charset="utf-8">')
+    a('<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">')
+    a("<title>Ανακοινώσεις εισηγμένων Χ.Α. | Axiogram</title>")
+    a('<meta name="description" content="Αγορές ιδίων μετοχών και συναλλαγές υπόχρεων προσώπων '
+      'στο Χρηματιστήριο Αθηνών, συγκεντρωμένες από τις επίσημες ανακοινώσεις.">')
+    a(f'<link rel="canonical" href="{SITE}/anakoinoseis/">')
+    a('<meta name="theme-color" content="#1a1a35">')
+    a('<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">')
+    a('<link rel="stylesheet" href="a.css">')
+    a('</head>\n<body>\n<div class="wrap">')
+    a('<div class="top"><a class="brand" href="../"><span class="dot"></span>Axiogram</a></div>')
+    a("<h1>Ανακοινώσεις εισηγμένων</h1>")
+    a("<p>Δύο πράγματα που ανακοινώνονται υποχρεωτικά αλλά δεν τα συγκεντρώνει κανείς: "
+      "πότε μια εταιρεία αγοράζει δικές της μετοχές, και πότε αγοράζουν ή πουλάνε "
+      "οι άνθρωποι που τη διοικούν.</p>")
+    a('<div class="rel">')
+    for k, (sl, title, desc, _i) in ANN_KINDS.items():
+        n = sum(1 for x in ann["a"] if x[2] == k)
+        a(f'<a href="{sl}/">{esc(title)} <span>({n})</span></a>')
+    a("</div>")
+    a("<footer><p>Πηγή: Euronext Athens. Ενημερωτικό περιεχόμενο· δεν αποτελεί επενδυτική συμβουλή.</p></footer>"
+      "</div>\n</body>\n</html>\n")
+    if write_if_changed(os.path.join(D, "anakoinoseis", "index.html"), "\n".join(h)):
+        changed += 1
+    write_if_changed(os.path.join(D, "anakoinoseis", "a.css"), CSS + ANN_CSS)
+    return changed
+
+
+ANN_CSS = """
+.upd{color:var(--mut);font-size:12.5px;margin:0 0 14px}
+table{font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:9px 8px 9px 0}
+td.dt{white-space:nowrap;color:var(--mut);font-size:12.5px;width:1%}
+td.co{white-space:nowrap;width:1%}
+td a{text-decoration:none}
+.rel a span{color:var(--mut)}
+.note{color:var(--mut);font-size:12.5px}
+@media (max-width:620px){
+ table,thead,tbody,tr,td{display:block}
+ thead{display:none}
+ tr{border-bottom:1px solid var(--line);padding:10px 0}
+ td{border:0;padding:1px 0}
+ td.dt{display:inline;font-size:12px}
+ td.co{display:inline;white-space:normal}
+ td.co::before{content:" · "}
+ td.ti{margin-top:4px;font-size:14.5px}
+}
+"""
+
+
 def write_if_changed(path, body):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     try:
@@ -354,6 +488,8 @@ def main():
             changed += 1
     if write_if_changed(os.path.join(OUT, "index.html"), index_page(stocks, bysec)):
         changed += 1
+    ann = load("announcements.json", {}) or {}
+    changed += ann_pages(stocks, ann, final)
 
     # sitemap
     today = date.today().isoformat()
@@ -364,6 +500,10 @@ def main():
     for s in stocks:
         sm.append(f"<url><loc>{SITE}/metoxes/{final[s['sym']]}/</loc><lastmod>{today}</lastmod>"
                   "<changefreq>daily</changefreq><priority>0.7</priority></url>")
+    if (load("announcements.json", {}) or {}).get("a"):
+        for sl in [v[0] for v in ANN_KINDS.values()] + [""]:
+            sm.append(f"<url><loc>{SITE}/anakoinoseis/{sl + '/' if sl else ''}</loc>"
+                      f"<lastmod>{today}</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>")
     # ημερήσια δελτία
     dd = os.path.join(D, "deltio")
     if os.path.isdir(dd):

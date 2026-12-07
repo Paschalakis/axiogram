@@ -1220,6 +1220,9 @@ body[data-cat="pf"] #view-portfolio .phead h2 { background: linear-gradient(90de
 .bench .bgrid i.dn, .bench .bverd.dn { color: var(--down); }
 .bench .bverd { margin: 8px 0 10px; font-size: 15px; font-weight: 650; }
 @media (max-width: 420px) { .bench .bgrid b { font-size: 19px; } }
+.annl .annt { font-style: normal; border-radius: 999px; padding: 1px 7px; font-size: 11px; font-weight: 650; background: var(--line); color: var(--fg); }
+.annl .annt.own { background: rgba(110, 180, 255, .18); color: #8fc4ff; }
+.annl .annt.insider { background: rgba(255, 190, 90, .18); color: #ffc46b; }
 /* διακριτική προτροπή εγκατάστασης (μόνο σε κινητά) */
 .ipbar { position: fixed; z-index: 17; left: 8px; right: 8px; bottom: calc(var(--navh, 0px) + 8px); display: none; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 -2px 10px rgba(0, 0, 0, .18), 0 18px 44px rgba(0, 0, 0, .5); }
 .ipbar[hidden] { display: none; }
@@ -1648,7 +1651,7 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
   <footer class="srcfoot" id="srcfoot">
     <p><b>Πηγές δεδομένων.</b> Τιμές Χ.Α.: <a href="https://www.capital.gr" target="_blank" rel="noopener">capital.gr</a> · Κεφαλαιοποίηση: <a href="https://www.euro2day.gr" target="_blank" rel="noopener">euro2day.gr</a> · Διαγράμματα, μετοχές ΗΠΑ και θεμελιώδη: <a href="https://www.tradingview.com" target="_blank" rel="noopener">TradingView</a> και Yahoo Finance · Crypto: <a href="https://coinmarketcap.com/api/" target="_blank" rel="noopener">CoinMarketCap API</a> (εφεδρικά και διαγράμματα: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data provided by CoinGecko</a>) · Perpetuals: <a href="https://hyperliquid.xyz" target="_blank" rel="noopener">Hyperliquid</a> · Λογότυπα: <a href="https://brandfetch.com" target="_blank" rel="noopener">Brandfetch</a>.</p>
     <p>Οι τιμές έχουν καθυστέρηση έως 15 λεπτά και δίνονται μόνο για ενημέρωση. Δεν αποτελούν επενδυτική συμβουλή ούτε πρόταση αγοράς ή πώλησης. Τα σήματα και τα ονόματα ανήκουν στους κατόχους τους.</p>
-    <p class="srcc" id="srcMore" hidden><a href="deltio/">Ημερήσιο δελτίο</a> · <a href="metoxes/">Όλες οι μετοχές του Χ.Α.</a></p>
+    <p class="srcc" id="srcMore" hidden><a href="deltio/">Ημερήσιο δελτίο</a> · <a href="metoxes/">Όλες οι μετοχές του Χ.Α.</a> · <a href="anakoinoseis/">Ανακοινώσεις εισηγμένων</a></p>
     <p class="srcc" id="srcLegal" hidden><a href="privacy.html">Πολιτική απορρήτου</a> · <a href="delete-account.html">Διαγραφή λογαριασμού</a></p>
     <p class="srcc">© <span id="srcY">2026</span> Axiogram</p>
   </footer>
@@ -2218,6 +2221,10 @@ var EN_EXACT = {
   "Ίδιες κινήσεις στον δείκτη": "Same moves in the index",
   "Η μέτρηση είναι χρηματοσταθμισμένη (XIRR): λαμβάνει υπόψη πότε έβαλες κάθε ποσό, όχι μόνο πόσο. Αφορά όλα τα χρήματα του χαρτοφυλακίου, και όσα πήγαν σε ξένες μετοχές ή crypto.": "This is a money-weighted return (XIRR): it accounts for when you put each amount in, not just how much. It covers all the money in the portfolio, including what went into foreign stocks or crypto.",
   "Οι ετήσιες αποδόσεις εμφανίζονται μετά τους πρώτους τρεις μήνες· σε μικρότερο διάστημα βγάζουν παραπλανητικά νούμερα.": "Annualised returns appear after the first three months; over a shorter period they produce misleading numbers.",
+  "Ανακοινώσεις": "Announcements",
+  "ίδιες μετοχές": "own shares",
+  "υπόχρεο πρόσωπο": "insider",
+  "Ανακοινώσεις εισηγμένων": "Company announcements",
   "Πολιτική απορρήτου": "Privacy policy",
   "Ημερήσιο δελτίο": "Daily market report",
   "Όλες οι μετοχές του Χ.Α.": "All Athens Exchange stocks",
@@ -3200,6 +3207,39 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     document.getElementById("divnote").textContent = "Ημερομηνία αποκοπής: από αυτή τη μέρα η μετοχή διαπραγματεύεται χωρίς το μέρισμα. Πηγή: Yahoo Finance.";
     document.getElementById("divsec").hidden = false;
   })();
+  /* ===================== Ανακοινώσεις εισηγμένων ===================== */
+  var ANN = null, annAsked = false, annErr = false;
+  function loadAnn(cb) {
+    if (ANN || annAsked) { cb && cb(); return; }
+    annAsked = true;
+    fetch("announcements.json?t=" + Math.floor(Date.now() / 18e5)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.a) throw 0;
+      ANN = j;
+    }).catch(function () { annErr = true; }).then(function () { cb && cb(); });
+  }
+  var ANN_LBL = { own: "ίδιες μετοχές", insider: "υπόχρεο πρόσωπο" };
+  function annHtml(sym) {
+    if (!sym || isExt(sym)) return "";
+    if (!ANN) {
+      if (annErr) return "";
+      loadAnn(function () { if (cur && cur.sym === sym) paint(); });
+      return "";
+    }
+    var mine = [];
+    for (var i = 0; i < ANN.a.length && mine.length < 8; i++) if (ANN.a[i][1] === sym) mine.push(ANN.a[i]);
+    if (!mine.length) return "";
+    var base = ANN.base || "";
+    var h = '<h3 class="dsub">Ανακοινώσεις</h3><ul class="newsl annl">';
+    h += mine.map(function (a) {
+      var d = new Date(a[0] * 1000), lab = ANN_LBL[a[2]] || "";
+      var url = /^https?:/.test(a[4]) ? a[4] : base + a[4];
+      return '<li><a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(a[3]) + "</a><span>" +
+        (isNaN(d) ? "" : d.toLocaleDateString(LOC, { day: "2-digit", month: "2-digit", year: "numeric" })) +
+        (lab ? ' · <i class="annt ' + a[2] + '">' + lab + "</i>" : "") + "</span></li>";
+    }).join("") + "</ul>";
+    return h;
+  }
+
   function exHtml(s) {
     var e = EX[s.sym]; if (!e) return "";
     var h = "", k = "";
@@ -3590,6 +3630,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       (s.w7 != null ? kv("7 ημέρες", sgn(s.w7) + nf2.format(Math.abs(s.w7)) + "%") : "") +
       (s.mcap ? kv("Κεφαλαιοποίηση", money(s.mcap)) + kv("Μερίδιο αγοράς", nf2.format(s.mcap / totalCap * 100) + "%") + kv("Θέση ως προς την αξία", s.rank + " από " + withCap.length) : kv("Κεφαλαιοποίηση", "—")) + kv("Θέση ως προς τη μεταβολή", rc + " από " + N) + "</dl>" +
       (holdingLine(s.sym)) +
+      annHtml(s.sym) +
       exHtml(s) +
       '<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn primary" id="pfbtn">+ Στο χαρτοφυλάκιο</button>' +
       '<button type="button" class="favbtn" id="favbtn" aria-pressed="' + !!favs[s.sym] + '">' + (favs[s.sym] ? "★ Στα αγαπημένα" : "☆ Προσθήκη στα αγαπημένα") + '</button><button type="button" class="favbtn" id="cmpbtn2">Σύγκριση</button><button type="button" class="favbtn" id="albtn">🔔 Ειδοποίηση</button></div>' +
