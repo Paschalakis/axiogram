@@ -23,13 +23,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - name: Εγκατάσταση βιβλιοθηκών
+        run: pip install requests
+      - name: Ιστορικό Γενικού Δείκτη
+        continue-on-error: true
+        run: python scripts/fetch_gd.py
       - name: Παραγωγή και αποθήκευση
         run: |
           git config user.name "site-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python scripts/build_digest.py
           python scripts/build_pages.py
-          git add deltio metoxes sitemap.xml robots.txt
+          git add deltio metoxes sitemap.xml robots.txt hist/GD.json
           if git diff --cached --quiet; then echo "Καμία αλλαγή."; exit 0; fi
           git commit -qm "Δελτίο και σελίδες μετοχών $(TZ=Europe/Athens date +'%Y-%m-%d %H:%M')"
           for i in 1 2 3; do
