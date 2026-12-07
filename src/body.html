@@ -1207,6 +1207,20 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
   .srcfoot { line-height: 2.1; }
   .srcfoot a { display: inline-block; padding: 5px 0; }
 }
+
+/* Σενάριο τιμών στο χαρτοφυλάκιο */
+.scen .perphead { flex-wrap: wrap; }
+.scen .scentg { margin-left: auto; flex: none; }
+.scenbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.scenbar .note { margin-right: 2px; }
+.sceni { width: 118px; max-width: 100%; padding: 6px 8px; text-align: right; border-radius: 8px; border: 1px solid var(--dk-line); background: var(--dk-head); color: var(--fg); font: 600 14px var(--font-num, var(--font-body)); }
+.sceni:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.scensum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.scensum .panel { padding: 12px 14px; }
+.scensum .lbl { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.scensum .big { font: 700 20px var(--font-num, var(--font-body)); margin-top: 4px; }
+.scensum .big .sub2 { display: block; font: 600 13px var(--font-body); }
+@media (max-width: 640px) { .sceni { width: 96px; } .scensum .big { font-size: 17px; } }
 </style>
 
 <div class="demo demo-band"><p id="banner"><strong>Στιγμιότυπο.</strong> Οι τιμές προέρχονται από το capital.gr (καθυστέρηση 15 λεπτών) και η κεφαλαιοποίηση με τα ονόματα από το euro2day.gr (23/10/2026, 12:58). Τα στοιχεία δεν ενημερώνονται αυτόματα και δεν αποτελούν επενδυτική πληροφόρηση.</p></div>
@@ -2112,6 +2126,22 @@ var EN_EXACT = {
   "Φόρτωση στοιχείων…": "Loading data…",
   "Φόρτωση ημερολογίου…": "Loading calendar…"
 };
+Object.assign(EN_EXACT, {
+  "Σενάριο τιμών": "Price scenario",
+  "Μέση τιμή": "Avg price",
+  "Κέρδος": "Profit",
+  "βάλε μελλοντικές τιμές και δες πώς θα διαμορφωνόταν το χαρτοφυλάκιο": "set future prices and see how the portfolio would look",
+  "Σε όλες μαζί:": "All at once:",
+  "Επαναφορά": "Reset",
+  "Τιμή τώρα": "Price now",
+  "Τιμή σεναρίου": "Scenario price",
+  "Μεταβολή": "Change",
+  "Αξία τώρα": "Value now",
+  "Αξία σεναρίου": "Scenario value",
+  "Διαφορά": "Difference",
+  "Κέρδος σεναρίου": "Scenario profit",
+  "Υποθετικοί υπολογισμοί με βάση τις τιμές που βάζεις εσύ. Δεν είναι πρόβλεψη ούτε επενδυτική συμβουλή.": "Hypothetical figures from the prices you enter. Not a forecast and not investment advice."
+});
 Object.assign(EN_EXACT, {
   "Κλεισμένες θέσεις": "Closed positions",
   "Οι συναλλαγές τίτλων που έχεις πουλήσει ολόκληρους.": "Transactions for holdings you sold in full.",
@@ -4163,6 +4193,106 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     });
   })();
   document.getElementById("q").setAttribute("title", "Πάτα / από οπουδήποτε για γρήγορη αναζήτηση");
+
+  /* ————— Σενάριο: το ίδιο χαρτοφυλάκιο με τιμές που βάζει ο χρήστης —————
+     Οι τιμές κρατιούνται σε ευρώ, όπως όλες οι τιμές του site, και
+     εμφανίζονται στο νόμισμα που έχει επιλέξει ο χρήστης. Τίποτα δεν
+     πηγαίνει στον λογαριασμό: το σενάριο είναι πρόχειρο, μένει εδώ. */
+  var SCEN = {}, scenOpen = false;
+  try { SCEN = JSON.parse(localStorage.getItem("agora-scen") || "{}") || {}; } catch (e) { SCEN = {}; }
+  try { scenOpen = localStorage.getItem("agora-scen-open") === "1"; } catch (e) {}
+  /* τιμή μέσα σε πεδίο: όσα δεκαδικά χρειάζεται η τιμή, χωρίς διαχωριστικό χιλιάδων
+     (το πεδίο ξαναδιαβάζεται, οπότε ένα "1.234" θα διαβαζόταν λάθος) */
+  var nfIn2 = new Intl.NumberFormat(LOC, { maximumFractionDigits: 2, useGrouping: false }),
+      nfIn4 = new Intl.NumberFormat(LOC, { maximumFractionDigits: 4, useGrouping: false }),
+      nfIn8 = new Intl.NumberFormat(LOC, { maximumFractionDigits: 8, useGrouping: false });
+  function scenDec(shown) { var a = Math.abs(shown); return a >= 1 ? 2 : a >= 0.01 ? 4 : 8; }
+  function scenFmt(internal) { var v = internal * RATE, d = scenDec(v); return (d === 2 ? nfIn2 : d === 4 ? nfIn4 : nfIn8).format(v); }
+  /* στρογγυλοποίηση στην ακρίβεια που βλέπει ο χρήστης, ώστε το πεδίο και ο
+     υπολογισμός να λένε το ίδιο πράγμα */
+  function scenRound(internal) { var v = internal * RATE, m = Math.pow(10, scenDec(v)); return Math.round(v * m) / m / RATE; }
+  function scenSave() { try { localStorage.setItem("agora-scen", JSON.stringify(SCEN)); localStorage.setItem("agora-scen-open", scenOpen ? "1" : "0"); } catch (e) {} }
+  function scenList(H) { return H.list.filter(function (h) { return !h.perp && h.qty > 0 && h.price > 0; }); }
+  function scenPx(h) { var v = SCEN[h.sym]; return v == null || isNaN(v) || v < 0 ? h.price : +v; }
+
+  function scenarioHtml(H) {
+    var list = scenList(H);
+    if (!list.length) return "";
+    var head = '<div class="dk dktable perps scen" id="scensec"><div class="perphead"><h2>Σενάριο τιμών</h2>' +
+      '<span class="note">βάλε μελλοντικές τιμές και δες πώς θα διαμορφωνόταν το χαρτοφυλάκιο</span>' +
+      '<button type="button" class="btn sm scentg" data-scentg aria-expanded="' + scenOpen + '">' + (scenOpen ? "Σύμπτυξη ▴" : "Άνοιγμα ▾") + "</button></div>";
+    if (!scenOpen) return head + "</div>";
+    var bar = '<div class="scenbar"><span class="note">Σε όλες μαζί:</span>' +
+      [-30, -20, -10, 10, 20, 30].map(function (x) {
+        return '<button type="button" class="btn sm" data-scenpct="' + x + '">' + (x > 0 ? "+" : "−") + Math.abs(x) + "%</button>";
+      }).join("") + '<button type="button" class="btn sm" data-scenrst>Επαναφορά</button></div>';
+    var rows = list.map(function (h) {
+      var r = BYSYM[h.sym] || {}, lab = r.dsym || DS(h.sym), nm = r.name || "";
+      return '<tr><td class="l"><div><b>' + esc(lab) + "</b>" + (nm ? '<span class="sub2 note">' + esc(nm) + "</span>" : "") + "</div></td>" +
+        '<td class="num hide-s sens">' + fmtQty(h.qty) + "</td>" +
+        '<td class="num hide-s">' + fmtC(h.avg) + "</td>" +
+        '<td class="num">' + fmtC(h.price) + "</td>" +
+        '<td class="num"><input type="text" inputmode="decimal" class="sceni" data-scen="' + esc(h.sym) + '" value="' + esc(scenFmt(scenPx(h))) + '" aria-label="Μελλοντική τιμή για ' + esc(lab) + '"></td>' +
+        '<td class="num" data-sd="' + esc(h.sym) + '"></td>' +
+        '<td class="num sens" data-sv="' + esc(h.sym) + '"></td>' +
+        '<td class="num sens" data-sp="' + esc(h.sym) + '"></td></tr>';
+    }).join("");
+    var sum = '<div class="scensum">' +
+      '<div class="panel"><span class="lbl">Αξία τώρα</span><div class="big sens" data-snow></div></div>' +
+      '<div class="panel"><span class="lbl">Αξία σεναρίου</span><div class="big sens" data-stot></div></div>' +
+      '<div class="panel"><span class="lbl">Διαφορά</span><div class="big" data-sdiff></div></div>' +
+      '<div class="panel"><span class="lbl">Κέρδος σεναρίου</span><div class="big" data-spl></div></div></div>';
+    return head + bar +
+      '<table><thead><tr><th class="l">Τίτλος</th><th class="hide-s">Τεμάχια</th><th class="hide-s">Μέση τιμή</th><th>Τιμή τώρα</th><th>Τιμή σεναρίου</th><th>Μεταβολή</th><th>Αξία</th><th>Κέρδος</th></tr></thead><tbody>' +
+      rows + "</tbody></table>" + sum +
+      '<p class="foot">Υποθετικοί υπολογισμοί με βάση τις τιμές που βάζεις εσύ. Δεν είναι πρόβλεψη ούτε επενδυτική συμβουλή.</p></div>';
+  }
+
+  /* ξαναγράφει μόνο τα κελιά που αλλάζουν, για να μη χάνεται ο δρομέας από το πεδίο */
+  function scenUpdate() {
+    var sec = document.getElementById("scensec"); if (!sec || !scenOpen) return;
+    var list = scenList(pfH()), now = 0, tot = 0, cost = 0, by = {};
+    list.forEach(function (h) {
+      var px = scenPx(h), v = h.qty * px;
+      now += h.value; tot += v; cost += h.cost;
+      by[h.sym] = { d: h.price ? (px / h.price - 1) * 100 : 0, v: v, pl: v - h.cost, plPct: h.cost ? (v - h.cost) / h.cost * 100 : 0 };
+    });
+    function fill(attr, fn) {
+      Array.prototype.forEach.call(sec.querySelectorAll("[" + attr + "]"), function (el) {
+        var x = by[el.getAttribute(attr)]; if (x) el.innerHTML = fn(x);
+      });
+    }
+    fill("data-sd", function (x) { return chgHtml(x.d); });
+    fill("data-sv", function (x) { return eur(x.v); });
+    fill("data-sp", function (x) { return plHtml(x.pl, x.plPct); });
+    var set = function (attr, html) { var el = sec.querySelector("[" + attr + "]"); if (el) el.innerHTML = html; };
+    set("data-snow", eur(now));
+    set("data-stot", eur(tot));
+    set("data-sdiff", eurS(tot - now) + '<span class="sub2">' + (now ? sgn((tot / now - 1) * 100) + nf2.format(Math.abs((tot / now - 1) * 100)) + "%" : "") + "</span>");
+    set("data-spl", plHtml(tot - cost, cost ? (tot - cost) / cost * 100 : 0));
+  }
+
+  pfBody.addEventListener("input", function (e) {
+    var el = e.target.closest("input[data-scen]"); if (!el) return;
+    var sym = el.getAttribute("data-scen"), raw = String(el.value).trim().replace(",", ".");
+    if (raw === "") delete SCEN[sym];
+    else { var v = parseFloat(raw); if (!isNaN(v) && v >= 0) SCEN[sym] = v / RATE; }
+    scenSave(); scenUpdate();
+  });
+  pfBody.addEventListener("click", function (e) {
+    if (e.target.closest("[data-scentg]")) { scenOpen = !scenOpen; scenSave(); renderPortfolio(); return; }
+    var pct = e.target.closest("[data-scenpct]"), rst = e.target.closest("[data-scenrst]");
+    if (!pct && !rst) return;
+    var f = pct ? 1 + (+pct.getAttribute("data-scenpct")) / 100 : 0;
+    scenList(pfH()).forEach(function (h) { if (rst) delete SCEN[h.sym]; else SCEN[h.sym] = scenRound(h.price * f); });
+    scenSave();
+    var H2 = {}; scenList(pfH()).forEach(function (h) { H2[h.sym] = h; });
+    Array.prototype.forEach.call(pfBody.querySelectorAll("input[data-scen]"), function (el) {
+      var h = H2[el.getAttribute("data-scen")]; if (h) el.value = scenFmt(scenPx(h));
+    });
+    scenUpdate();
+  });
+
   function renderPortfolio() {
     var H = pfH();
     if (!txns.length && !wallets.length) {
@@ -4247,7 +4377,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     hist = closedTx.length ? '<div class="dk dktable tablewrap pf-panel"><h2>Κλεισμένες θέσεις</h2><p class="note" style="margin:0 0 8px">Οι συναλλαγές τίτλων που έχεις πουλήσει ολόκληρους.</p><table class="txtab"><thead><tr><th class="l">Ημερομηνία</th><th class="l">Είδος</th><th class="l">Τίτλος</th><th class="hide-s">Τεμάχια</th><th class="hide-s">Τιμή</th><th>Σύνολο</th><th><span style="position:absolute;left:-9999px">Ενέργειες</span></th></tr></thead><tbody>' +
       closedTx.map(function (t) { return '<tr><td class="l num">' + fmtDate(t.date) + '</td><td class="l"><span class="side ' + (t.side === "sell" ? "sell" : "buy") + '">' + (t.side === "sell" ? "Πώληση" : "Αγορά") + '</span></td><td class="l"><b>' + esc(DS(t.sym)) + '</b></td><td class="num hide-s sens">' + fmtQty(t.qty) + '</td><td class="num hide-s">' + fmtC(effP(t)) + '</td><td class="num sens">' + eur(t.qty * effP(t)) + '</td><td class="txact"><button type="button" class="xbtn" data-edit="' + esc(t.id) + '"><span class="lgt">Επεξεργασία</span><span class="smt" aria-hidden="true">✎</span></button><button type="button" class="xbtn" data-del="' + esc(t.id) + '"><span class="lgt">Διαγραφή</span><span class="smt" aria-hidden="true">✕</span></button></td></tr>'; }).join("") +
       "</tbody></table></div>" : "";
-    pfBody.innerHTML = stats + table + stockRiskHtml(H) + cryptoRiskHtml(H) + divHtml(H) + perpsHtml() + hist + '<p class="foot">Το κόστος υπολογίζεται με τη μέση τιμή αγοράς. Οι αξίες υπολογίζονται με τις τιμές της σελίδας (καθυστέρηση 15 λεπτών). Είναι εικονικό χαρτοφυλάκιο για παρακολούθηση, όχι επενδυτική συμβουλή.</p>';
+    pfBody.innerHTML = stats + table + scenarioHtml(H) + stockRiskHtml(H) + cryptoRiskHtml(H) + divHtml(H) + perpsHtml() + hist + '<p class="foot">Το κόστος υπολογίζεται με τη μέση τιμή αγοράς. Οι αξίες υπολογίζονται με τις τιμές της σελίδας (καθυστέρηση 15 λεπτών). Είναι εικονικό χαρτοφυλάκιο για παρακολούθηση, όχι επενδυτική συμβουλή.</p>';
+    scenUpdate();
     if (H.list.length) { H.list.forEach(function (h) { if (h.row) loadLong(h.row); }); pfDraw(H); }
     refreshCrypto(); hlRefresh();
   }
