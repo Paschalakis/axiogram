@@ -147,10 +147,47 @@ def probe_hcmc():
         head(u, "πιθανή σελίδα short")
 
 
+def probe_feeds():
+    print("\n\n##################### RSS FEEDS #####################")
+    base = "https://athens.euronext.com/el/rss/"
+    for f in ["issuer-announcements", "corporate-actions", "full-feed", "financial-data"]:
+        st, ct, final, body = head(base + f, "feed")
+        if not body:
+            continue
+        print("πρώτα 1200 chars:")
+        print(body[:1200])
+        items = re.findall(r"<item>(.*?)</item>", body, re.S) or re.findall(r"<entry>(.*?)</entry>", body, re.S)
+        print("πλήθος items:", len(items))
+        for it in items[:6]:
+            def tag(n):
+                m = re.search(r"<" + n + r"[^>]*>(.*?)</" + n + ">", it, re.S)
+                return " ".join(re.sub(r"<[^>]+>", " ", m.group(1)).split())[:170] if m else ""
+            print("  ----")
+            for n in ("title", "link", "pubDate", "updated", "description", "category", "guid"):
+                v = tag(n)
+                if v:
+                    print("   ", n, ":", v)
+        for kw, lab in [(r"ιδίων μετοχών|ιδιων μετοχων", "ΙΔΙΕΣ ΜΕΤΟΧΕΣ"),
+                        (r"υπόχρεων|υποχρεων|Γνωστοποίηση συναλλαγ", "ΥΠΟΧΡΕΑ ΠΡΟΣΩΠΑ")]:
+            n = len(re.findall(kw, body, re.I))
+            print(lab, "εμφανίσεις στο feed:", n)
+
+
+def probe_hcmc2():
+    print("\n\n##################### HCMC ΞΑΝΑ #####################")
+    for u in ["http://www.hcmc.gr/", "https://hcmc.gr/", "https://www.hcmc.gr/el_GR/web/portal/shortselling2",
+              "https://www.hcmc.gr/vdrupal/", "https://www.hcmc.gr/el_GR/"]:
+        head(u, "εναλλακτικό")
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("all", "athex"):
         probe_athex()
     if what in ("all", "hcmc"):
         probe_hcmc()
+    if what in ("all", "feeds"):
+        probe_feeds()
+    if what in ("all", "hcmc2"):
+        probe_hcmc2()
     print("\n\n— τέλος ανίχνευσης —")
