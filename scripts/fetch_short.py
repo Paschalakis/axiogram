@@ -39,6 +39,14 @@ OVERRIDES = {
     "LAMDA DEVELOPMENT": "ΛΑΜΔΑ",
     "CREDIABANK ΑΝΩΝΥΜΗ ΤΡΑΠΕΖΙΚΗ": "ΚΡΕΔΙΑ",
     "CREDIABANK": "ΚΡΕΔΙΑ",
+    "AKTOR ΣΥΜ ΧΩΝ ΤΕΧΝΙΚΩΝ ΚΑΙ ΕΝΕΡΓΕΙΑΚΩΝ ΕΡΓΩΝ": "AKTR",
+    "AKTOR": "AKTR",
+    "ALPHA BANK": "ΑΛΦΑ",
+    "ALPHA SERVICES AND": "ΑΛΦΑ",
+    "TERNA ENERGY": "ΤΕΝΕΡΓ",
+    "ΤΕΡΝΑ ΕΝΕΡΓΕΙΑΚΗ": "ΤΕΝΕΡΓ",
+    "ΙΝΤΡΑΛΟΤ ΟΛΟΚΛΗΡΩΜΕΝΑ ΠΛΗΡΟΦΟΡΙΑΚΑ ΣΥΣΤΗΜΑΤΑ ΥΠΗΡΕΣΙΕΣ ΤΥΧΕΡΩΝ ΠΑΙΧΝΙΔΙΩΝ": "BYLOT",
+    "ΙΝΤΡΑΛΟΤ": "BYLOT",
 }
 
 STOP = re.compile(r"\b(Α\.?Ε\.?Ε?|ΑΕ|S\.?A\.?|PLC|LTD|HOLDINGS?|ΣΥΜΜΕΤΟΧΩΝ|ΑΝΩΝΥΜ\w*|"
@@ -86,6 +94,9 @@ def match(issuer, syms):
         return ""
     if k in OVERRIDES:
         return OVERRIDES[k]
+    for ok, ov in OVERRIDES.items():
+        if k.startswith(ok) or ok.startswith(k):
+            return ov
     for sym, keys in syms.items():
         if k in keys:
             return sym

@@ -144,7 +144,7 @@ JS = """(function(){
 })();"""
 
 
-def page(st, scr, ext, bysec, upd):
+def page(st, scr, ext, bysec, upd, shorts=None):
     sym = st["sym"]
     name = st.get("name") or sym
     sg = slug(sym)
@@ -242,6 +242,18 @@ def page(st, scr, ext, bysec, upd):
         a("</tbody></table>")
         if ex.get("pay"):
             a(f'<p style="margin-top:8px">Ποσοστό διανομής κερδών: {num(ex["pay"] * 100, 1)}%.</p>')
+
+    shs = (shorts or {}).get(sym) or []
+    if shs:
+        a("<h2>Ανοιχτές θέσεις short</h2>")
+        a("<p>Θέσεις πάνω από το όριο δημοσιοποίησης που έχουν γνωστοποιηθεί στην "
+          "Επιτροπή Κεφαλαιαγοράς και παραμένουν ανοιχτές.</p>")
+        a("<table><thead><tr><th>Ποιος</th><th>Ποσοστό</th><th>Από</th></tr></thead><tbody>")
+        for _sy, _is, holder, pct, dd in shs:
+            a(f"<tr><td>{esc(holder)}</td><td>{num(pct, 2)}%</td><td>{gdate(dd)}</td></tr>")
+        a("</tbody></table>")
+        a('<p style="color:var(--mut);font-size:12.5px"><a href="../../anakoinoseis/short/">'
+          "Όλες οι ανοιχτές θέσεις short στο Χ.Α.</a></p>")
 
     rel = [x for x in bysec.get(sec_en, []) if x["sym"] != sym][:8]
     if rel:
@@ -397,13 +409,15 @@ def ann_pages(stocks, ann, final):
     a('</head>\n<body>\n<div class="wrap">')
     a('<div class="top"><a class="brand" href="../"><span class="dot"></span>Axiogram</a></div>')
     a("<h1>Ανακοινώσεις εισηγμένων</h1>")
-    a("<p>Δύο πράγματα που ανακοινώνονται υποχρεωτικά αλλά δεν τα συγκεντρώνει κανείς: "
-      "πότε μια εταιρεία αγοράζει δικές της μετοχές, και πότε αγοράζουν ή πουλάνε "
-      "οι άνθρωποι που τη διοικούν.</p>")
+    a("<p>Πράγματα που ανακοινώνονται υποχρεωτικά αλλά δεν τα συγκεντρώνει κανείς: "
+      "πότε μια εταιρεία αγοράζει δικές της μετοχές, πότε αγοράζουν ή πουλάνε "
+      "οι άνθρωποι που τη διοικούν, και ποιος ποντάρει στην πτώση της.</p>")
     a('<div class="rel">')
     for k, (sl, title, desc, _i) in ANN_KINDS.items():
         n = sum(1 for x in ann["a"] if x[2] == k)
         a(f'<a href="{sl}/">{esc(title)} <span>({n})</span></a>')
+    if os.path.isfile(os.path.join(D, "anakoinoseis", "short", "index.html")):
+        a('<a href="short/">Ανοιχτές θέσεις short</a>')
     a("</div>")
     a("<footer><p>Πηγή: Euronext Athens. Ενημερωτικό περιεχόμενο· δεν αποτελεί επενδυτική συμβουλή.</p></footer>"
       "</div>\n</body>\n</html>\n")
@@ -433,6 +447,65 @@ td a{text-decoration:none}
  td.ti{margin-top:4px;font-size:14.5px}
 }
 """
+
+
+def short_page(stocks, sh, final):
+    """Δημόσια σελίδα με τις ανοιχτές θέσεις short."""
+    cur = (sh or {}).get("cur") or []
+    if not cur:
+        return 0
+    names = {st["sym"]: (st.get("name") or st["sym"]) for st in stocks}
+    h = []
+    a = h.append
+    desc = ("Ποια funds έχουν ανοιχτές θέσεις short σε μετοχές του Χρηματιστηρίου Αθηνών, "
+            "με ποσοστό και ημερομηνία, από το δημόσιο μητρώο της Επιτροπής Κεφαλαιαγοράς.")
+    a('<!doctype html>\n<html lang="el">\n<head>\n<meta charset="utf-8">')
+    a('<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">')
+    a("<title>Ανοιχτές θέσεις short στο Χρηματιστήριο Αθηνών | Axiogram</title>")
+    a(f'<meta name="description" content="{esc(desc)}">')
+    a(f'<link rel="canonical" href="{SITE}/anakoinoseis/short/">')
+    a('<meta name="theme-color" content="#1a1a35">')
+    a('<link rel="icon" type="image/png" sizes="32x32" href="../../icons/favicon-32.png">')
+    a('<meta property="og:title" content="Ανοιχτές θέσεις short στο Χ.Α.">')
+    a(f'<meta property="og:description" content="{esc(desc)}">')
+    a('<link rel="stylesheet" href="../a.css">')
+    a("</head>\n<body>\n<div class=\"wrap\">")
+    a('<div class="top"><a class="brand" href="../../"><span class="dot"></span>Axiogram</a>'
+      '<a href="../">Όλες οι ανακοινώσεις</a></div>')
+    a("<h1>Ανοιχτές θέσεις short</h1>")
+    a("<p>Όποιος ποντάρει στην πτώση μιας μετοχής πάνω από ένα όριο είναι υποχρεωμένος να το "
+      "δηλώσει, και η θέση του δημοσιοποιείται. Εδώ είναι όσες είναι ανοιχτές αυτή τη στιγμή "
+      "σε μετοχές του Χρηματιστηρίου Αθηνών.</p>")
+    a(f'<p class="upd">Στοιχεία {esc(gdate(sh.get("asof", "")))} · πηγή: '
+      f'<a href="{esc(sh.get("url", ""))}" target="_blank" rel="noopener nofollow">Επιτροπή Κεφαλαιαγοράς</a></p>')
+    a("<table><thead><tr><th>Μετοχή</th><th>Ποιος</th><th>Ποσοστό</th><th>Από</th></tr></thead><tbody>")
+    for sym, issuer, holder, pct, d in cur:
+        nm = names.get(sym, issuer)
+        cell = esc(nm)
+        if sym and sym in final:
+            cell = f'<a href="../../metoxes/{final[sym]}/">{esc(nm)}</a>'
+        a(f'<tr><td class="co">{cell}</td><td class="ti">{esc(holder)}</td>'
+          f'<td class="dt">{num(pct, 2)}%</td><td class="dt">{gdate(d)}</td></tr>')
+    a("</tbody></table>")
+    hist = (sh or {}).get("hist") or []
+    if hist:
+        a("<h2>Πρόσφατο ιστορικό</h2>")
+        a("<p>Θέσεις που έχουν δηλωθεί και έκτοτε έκλεισαν ή μειώθηκαν κάτω από το όριο δημοσιοποίησης.</p>")
+        a("<table><thead><tr><th>Μετοχή</th><th>Ποιος</th><th>Ποσοστό</th><th>Ημερομηνία</th></tr></thead><tbody>")
+        for sym, issuer, holder, pct, d in hist[:120]:
+            nm = names.get(sym, issuer)
+            cell = esc(nm)
+            if sym and sym in final:
+                cell = f'<a href="../../metoxes/{final[sym]}/">{esc(nm)}</a>'
+            a(f'<tr><td class="co">{cell}</td><td class="ti">{esc(holder)}</td>'
+              f'<td class="dt">{num(pct, 2)}%</td><td class="dt">{gdate(d)}</td></tr>')
+        a("</tbody></table>")
+    a('<p class="note">Δημοσιοποιούνται μόνο οι θέσεις πάνω από το όριο που ορίζει ο ευρωπαϊκός '
+      "κανονισμός για τις ανοικτές πωλήσεις. Μικρότερες θέσεις υπάρχουν αλλά δεν δημοσιεύονται.</p>")
+    a('<p><a class="go" href="../../">Δες τη ζωντανή αγορά</a></p>')
+    a("<footer><p>Πηγή: Επιτροπή Κεφαλαιαγοράς. Ενημερωτικό περιεχόμενο· δεν αποτελεί "
+      "επενδυτική συμβουλή.</p></footer></div>\n</body>\n</html>\n")
+    return 1 if write_if_changed(os.path.join(D, "anakoinoseis", "short", "index.html"), "\n".join(h)) else 0
 
 
 def write_if_changed(path, body):
@@ -481,13 +554,18 @@ def main():
         bysec.setdefault(sec, []).append(s)
 
     upd = data.get("updated", "")
+    shorts = {}
+    for row in (load("short.json", {}) or {}).get("cur", []):
+        if row[0]:
+            shorts.setdefault(row[0], []).append(row)
     changed = 0
     for s in stocks:
-        body = page(s, scr, ext, bysec, upd)
+        body = page(s, scr, ext, bysec, upd, shorts)
         if write_if_changed(os.path.join(OUT, final[s["sym"]], "index.html"), body):
             changed += 1
     if write_if_changed(os.path.join(OUT, "index.html"), index_page(stocks, bysec)):
         changed += 1
+    changed += short_page(stocks, load("short.json", {}) or {}, final)
     ann = load("announcements.json", {}) or {}
     changed += ann_pages(stocks, ann, final)
 
@@ -501,7 +579,7 @@ def main():
         sm.append(f"<url><loc>{SITE}/metoxes/{final[s['sym']]}/</loc><lastmod>{today}</lastmod>"
                   "<changefreq>daily</changefreq><priority>0.7</priority></url>")
     if (load("announcements.json", {}) or {}).get("a"):
-        for sl in [v[0] for v in ANN_KINDS.values()] + [""]:
+        for sl in [v[0] for v in ANN_KINDS.values()] + ["short", ""]:
             sm.append(f"<url><loc>{SITE}/anakoinoseis/{sl + '/' if sl else ''}</loc>"
                       f"<lastmod>{today}</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>")
     # ημερήσια δελτία

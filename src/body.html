@@ -1766,6 +1766,8 @@ var EN_EXACT = {
   "ίδιες μετοχές": "own shares",
   "υπόχρεο πρόσωπο": "insider",
   "Ανακοινώσεις εισηγμένων": "Company announcements",
+  "Ανοιχτές θέσεις short": "Open short positions",
+  "Σύνολο δηλωμένων θέσεων": "Total disclosed positions",
   "Πολιτική απορρήτου": "Privacy policy",
   "Ημερήσιο δελτίο": "Daily market report",
   "Όλες οι μετοχές του Χ.Α.": "All Athens Exchange stocks",
@@ -2355,6 +2357,9 @@ Object.assign(EN_EXACT, {
 "Ο σύνδεσμος είναι στιγμιότυπο του σημερινού χαρτοφυλακίου με ζωντανές τιμές. Αν αλλάξεις θέσεις, φτιάξε νέο σύνδεσμο.": "The link is a snapshot of today's portfolio with live prices. If your holdings change, create a new link."
 });
 var EN_RX = [
+  [/^Δημοσιοποιούνται μόνο οι θέσεις πάνω από το όριο του κανονισμού για τις ανοικτές πωλήσεις\. Πηγή: Επιτροπή Κεφαλαιαγοράς(, στοιχεία (.+))?\.$/,
+   function (all, _x, d) { return "Only positions above the short selling regulation's disclosure threshold are published. Source: Hellenic Capital Market Commission" + (d ? ", data of " + d : "") + "."; }],
+  [/^(\S+)% · από (.+)$/, "$1% · since $2"],
   [/^Έβαλες (.+) σε (\d+) κινήσεις από (.+?)(, και πήρες πίσω (.+?))?\. Η σύγκριση δείχνει πού θα ήσουν αν τα ίδια ποσά, τις ίδιες ημερομηνίες, είχαν πάει στον Γενικό Δείκτη\.$/,
    function (all, a, n, d, _x, back) { return "You put in " + a + " across " + n + " moves since " + d + (back ? ", and took back " + back : "") + ". This shows where you would be if the same amounts, on the same dates, had gone into the General Index."; }],
   [/^Είσαι μπροστά από τον δείκτη κατά (.+?)( \((.+) ποσοστιαίες μονάδες ετησίως\))?\.$/,
@@ -2748,15 +2753,54 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     document.getElementById("divnote").textContent = "Ημερομηνία αποκοπής: από αυτή τη μέρα η μετοχή διαπραγματεύεται χωρίς το μέρισμα. Πηγή: Yahoo Finance.";
     document.getElementById("divsec").hidden = false;
   })();
+  /* ===================== Ανοιχτές θέσεις short ===================== */
+  var SHORT = null, shAsked = false, shErr = false, shQ = [];
+  function loadShort(cb) {
+    /* Όσο τρέχει το αίτημα, οι κλήσεις μπαίνουν σε ουρά: αν καλούσαμε αμέσως το cb
+       (που ξανασχεδιάζει και ξαναρωτά) θα είχαμε ατέρμονη αναδρομή. */
+    if (SHORT || shErr) { cb && cb(); return; }
+    if (cb) shQ.push(cb);
+    if (shAsked) return;
+    shAsked = true;
+    fetch("short.json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.cur) throw 0;
+      SHORT = j;
+    }).catch(function () { shErr = true; }).then(function () {
+      var q = shQ; shQ = []; q.forEach(function (f) { try { f(); } catch (e) {} });
+    });
+  }
+  function shortHtml(sym) {
+    if (!sym || isExt(sym)) return "";
+    if (!SHORT) {
+      if (shErr) return "";
+      loadShort(function () { if (cur && cur.sym === sym) paint(); });
+      return "";
+    }
+    var mine = SHORT.cur.filter(function (r) { return r[0] === sym; });
+    if (!mine.length) return "";
+    var tot = 0;
+    mine.forEach(function (r) { tot += r[3] || 0; });
+    var h = '<h3 class="dsub">Ανοιχτές θέσεις short</h3><dl class="kv num">';
+    h += kv("Σύνολο δηλωμένων θέσεων", nf2.format(tot) + "%");
+    mine.forEach(function (r) { h += kv(r[2], nf2.format(r[3]) + "% · από " + fmtDate(r[4])); });
+    h += "</dl>";
+    h += '<p class="note" style="margin:0">Δημοσιοποιούνται μόνο οι θέσεις πάνω από το όριο του κανονισμού για τις ανοικτές πωλήσεις. Πηγή: Επιτροπή Κεφαλαιαγοράς' + (SHORT.asof ? ", στοιχεία " + fmtDate(SHORT.asof) : "") + ".</p>";
+    return h;
+  }
+
   /* ===================== Ανακοινώσεις εισηγμένων ===================== */
-  var ANN = null, annAsked = false, annErr = false;
+  var ANN = null, annAsked = false, annErr = false, annQ = [];
   function loadAnn(cb) {
-    if (ANN || annAsked) { cb && cb(); return; }
+    if (ANN || annErr) { cb && cb(); return; }
+    if (cb) annQ.push(cb);
+    if (annAsked) return;
     annAsked = true;
     fetch("announcements.json?t=" + Math.floor(Date.now() / 18e5)).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.a) throw 0;
       ANN = j;
-    }).catch(function () { annErr = true; }).then(function () { cb && cb(); });
+    }).catch(function () { annErr = true; }).then(function () {
+      var q = annQ; annQ = []; q.forEach(function (f) { try { f(); } catch (e) {} });
+    });
   }
   var ANN_LBL = { own: "ίδιες μετοχές", insider: "υπόχρεο πρόσωπο" };
   function annHtml(sym) {
@@ -3171,6 +3215,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       (s.w7 != null ? kv("7 ημέρες", sgn(s.w7) + nf2.format(Math.abs(s.w7)) + "%") : "") +
       (s.mcap ? kv("Κεφαλαιοποίηση", money(s.mcap)) + kv("Μερίδιο αγοράς", nf2.format(s.mcap / totalCap * 100) + "%") + kv("Θέση ως προς την αξία", s.rank + " από " + withCap.length) : kv("Κεφαλαιοποίηση", "—")) + kv("Θέση ως προς τη μεταβολή", rc + " από " + N) + "</dl>" +
       (holdingLine(s.sym)) +
+      shortHtml(s.sym) +
       annHtml(s.sym) +
       exHtml(s) +
       '<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn primary" id="pfbtn">+ Στο χαρτοφυλάκιο</button>' +
@@ -3899,16 +3944,20 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   /* ===================== Απόδοση έναντι Γενικού Δείκτη ===================== */
   /* Χρηματοσταθμισμένη απόδοση (XIRR): μετράει πότε μπήκαν τα λεφτά, όχι μόνο πόσα.
      Και η ίδια μέτρηση για το «αν τα ίδια ποσά πήγαιναν στον δείκτη». */
-  var GDH = null, gdAsked = false, gdErr = false;
+  var GDH = null, gdAsked = false, gdErr = false, gdQ = [];
   function loadGd(cb) {
-    if (GDH || gdAsked) { cb && cb(); return; }
+    if (GDH || gdErr) { cb && cb(); return; }
+    if (cb) gdQ.push(cb);
+    if (gdAsked) return;
     gdAsked = true;
     fetch("hist/GD.json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.c || !j.c.length) throw 0;
       var d = new Date(j.d0 + "T00:00:00Z"), days = [d.getTime()], i;
       for (i = 0; i < j.dd.length; i++) { d = new Date(d.getTime() + j.dd[i] * 864e5); days.push(d.getTime()); }
       GDH = { t: days, c: j.c };
-    }).catch(function () { gdErr = true; }).then(function () { cb && cb(); });
+    }).catch(function () { gdErr = true; }).then(function () {
+      var q = gdQ; gdQ = []; q.forEach(function (f) { try { f(); } catch (e) {} });
+    });
   }
   function gdAt(ms) {
     if (!GDH) return null;
