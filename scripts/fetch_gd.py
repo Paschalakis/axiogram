@@ -55,16 +55,13 @@ def warm():
         SESS.get("https://fc.yahoo.com", timeout=15)
     except Exception:
         pass
-    try:
-        return SESS.get("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=15).text.strip()
-    except Exception:
-        return ""
+    return ""
 
 
 def fetch(sym, crumb=""):
     r = SESS.get("https://query1.finance.yahoo.com/v8/finance/chart/" + sym,
                  params={"period1": 0, "period2": int(time.time()) + 86400,
-                         "interval": "1d", "crumb": crumb}, timeout=30)
+                         "interval": "1d"}, timeout=30)
     print("yahoo", sym + ":", r.status_code, repr(r.text[:80]))
     res = (r.json().get("chart", {}).get("result") or [None])[0]
     if not res or not res.get("timestamp"):
@@ -89,25 +86,29 @@ def fetch(sym, crumb=""):
 
 def main():
     got = None
-    try:
-        got = fetch_stooq()
-    except Exception as e:
-        print("σφάλμα stooq", e)
-    if got:
-        print("βρέθηκε στο stooq ·", len(got[0]), "ημέρες,",
-              got[0][0].isoformat(), "→", got[0][-1].isoformat())
-    crumb = "" if got else warm()
+    warm()
     for sym in [] if got else CAND:
-        try:
-            got = fetch(sym, crumb)
-        except Exception as e:
-            print("σφάλμα", sym, e)
-            got = None
+        for attempt in range(3):
+            try:
+                got = fetch(sym)
+            except Exception as e:
+                print("σφάλμα", sym, e)
+                got = None
+            if got:
+                break
+            time.sleep(5 * (attempt + 1))
         if got:
             print("βρέθηκε ως", sym, "·", len(got[0]), "ημέρες,",
                   got[0][0].isoformat(), "→", got[0][-1].isoformat())
             break
         time.sleep(1)
+    if not got:
+        try:
+            got = fetch_stooq()
+        except Exception as e:
+            print("σφάλμα stooq", e)
+        if got:
+            print("βρέθηκε στο stooq ·", len(got[0]), "ημέρες")
     if not got:
         print("δεν βρέθηκε ιστορικό Γενικού Δείκτη", file=sys.stderr)
         return 1
