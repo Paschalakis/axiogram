@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Πολιτική απορρήτου · Axiogram</title>
+<meta name="description" content="Τι δεδομένα κρατά το Axiogram, γιατί, πού αποθηκεύονται και πώς τα διαγράφεις.">
+<meta name="theme-color" content="#1a1a35">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root { color-scheme: dark; --bg: #0b0c1c; --fg: #e9ebff; --mut: #a0a6c8; --acc: #7c84ff; --line: rgba(130, 142, 255, .22); --card: rgba(24, 28, 62, .66); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15.5px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: radial-gradient(1000px 520px at 15% -10%, rgba(70, 80, 200, .35), transparent 60%), radial-gradient(900px 500px at 95% 5%, rgba(130, 70, 200, .22), transparent 60%); }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 26px 18px 60px; }
+  .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--fg); font-weight: 650; letter-spacing: .2px; }
+  .brand span.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 14px var(--acc); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+  .lang { display: flex; gap: 6px; }
+  .lang button { border: 1px solid var(--line); background: transparent; color: var(--mut); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: #0b0d2a; font-weight: 600; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; }
+  p, ul { margin: 0 0 12px; }
+  ul { padding-left: 20px; }
+  li { margin-bottom: 5px; }
+  .asof { color: var(--mut); font-size: 13.5px; margin: 0 0 24px; }
+  .card { border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 14px 16px; margin: 0 0 14px; }
+  a { color: var(--acc); }
+  footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--mut); font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="brand" href="index.html"><span class="dot"></span>Axiogram</a>
+    <div class="lang"><button type="button" id="bEl" aria-pressed="true">Ελληνικά</button><button type="button" id="bEn" aria-pressed="false">English</button></div>
+  </div>
+
+  <section id="el">
+    <h1>Πολιτική απορρήτου</h1>
+    <p class="asof">Τελευταία ενημέρωση: 7 Δεκεμβρίου 2026</p>
+
+    <div class="card">
+      <p style="margin:0">Το Axiogram είναι ένα προσωπικό, μη εμπορικό project. Δεν υπάρχουν διαφημίσεις, δεν υπάρχει tracking, δεν πουλάμε και δεν μοιραζόμαστε δεδομένα με τρίτους για εμπορικούς σκοπούς.</p>
+    </div>
+
+    <h2>Χωρίς λογαριασμό</h2>
+    <p>Μπορείς να χρησιμοποιήσεις όλη την αγορά, τα διαγράμματα και τα εργαλεία χωρίς να συνδεθείς. Σε αυτή την περίπτωση δεν αποθηκεύουμε τίποτα για σένα. Οι ρυθμίσεις σου (γλώσσα, θέμα, αγαπημένα, καταχωρήσεις χαρτοφυλακίου) μένουν <strong>μόνο σε αυτόν τον browser</strong>, στην τοπική αποθήκευση της συσκευής σου, και χάνονται αν καθαρίσεις τα δεδομένα του browser.</p>
+
+    <h2>Με λογαριασμό</h2>
+    <p>Αν φτιάξεις λογαριασμό (με email και κωδικό ή με Google), αποθηκεύονται:</p>
+    <ul>
+      <li>το email σου ή το όνομα και το email του λογαριασμού Google, μαζί με ένα αναγνωριστικό χρήστη — από το Firebase Authentication της Google·</li>
+      <li>οι εικονικές συναλλαγές και τα χαρτοφυλάκιά σου, οι διευθύνσεις wallet που πρόσθεσες για perpetuals, τα αγαπημένα σου, οι ειδοποιήσεις τιμών που έχεις ορίσει, η γλώσσα και οι ρυθμίσεις της αρχικής σελίδας·</li>
+      <li>αν ενεργοποιήσεις ειδοποιήσεις, ένα αναγνωριστικό συσκευής (push token) για κάθε συσκευή στην οποία τις ενεργοποίησες·</li>
+      <li>αν ενεργοποιήσεις την εβδομαδιαία ενημέρωση, το ότι τη θέλεις — στέλνεται στο email του λογαριασμού σου.</li>
+    </ul>
+    <p>Τα δεδομένα αυτά τα βλέπεις μόνο εσύ. Οι κανόνες της βάσης επιτρέπουν την ανάγνωση και την εγγραφή μόνο στον λογαριασμό στον οποίο ανήκουν.</p>
+
+    <h2>Γιατί τα κρατάμε</h2>
+    <p>Για έναν λόγο: να βλέπεις το χαρτοφυλάκιο, τα αγαπημένα και τις ρυθμίσεις σου από κάθε συσκευή, και να σου στέλνουμε τις ειδοποιήσεις που ζήτησες. Καμία άλλη χρήση, καμία αυτοματοποιημένη λήψη αποφάσεων, καμία κατάρτιση προφίλ για διαφήμιση.</p>
+
+    <h2>Πού αποθηκεύονται</h2>
+    <p>Στο Google Firebase (Authentication, Cloud Firestore, Cloud Messaging), που λειτουργεί ως εκτελών την επεξεργασία για λογαριασμό μας. Δεν έχουμε δικό μας server με βάση δεδομένων. Το site φιλοξενείται στο GitHub Pages, το οποίο — όπως κάθε web server — καταγράφει τεχνικά στοιχεία πρόσβασης (IP, user agent) για ασφάλεια και στατιστικά· τα logs αυτά τα κρατά η GitHub και δεν τα βλέπουμε σε επίπεδο μεμονωμένου χρήστη.</p>
+
+    <h2>Τρίτες υπηρεσίες που καλεί ο browser σου</h2>
+    <p>Για να δεις τιμές και διαγράμματα, ο browser σου ζητά δεδομένα από: capital.gr και euro2day.gr (Χ.Α.), Yahoo Finance και TradingView (μετοχές ΗΠΑ, διαγράμματα), CoinMarketCap και CoinGecko (crypto), Hyperliquid (perpetuals), Brandfetch (λογότυπα), Google (Firebase, γραμματοσειρές). Όταν ανοίγεις ένα διάγραμμα TradingView, φορτώνεται widget από το TradingView και ισχύει η δική του πολιτική. Δεν στέλνουμε σε κανέναν από αυτούς τα δικά σου δεδομένα — μόνο το σύμβολο που κοιτάς.</p>
+
+    <h2>Πόσο καιρό</h2>
+    <p>Όσο έχεις λογαριασμό. Μόλις τον διαγράψεις, διαγράφονται όλα όσα κρατάμε για σένα, άμεσα και οριστικά. Δεν κρατάμε αντίγραφα ασφαλείας με προσωπικά δεδομένα.</p>
+
+    <h2>Τα δικαιώματά σου</h2>
+    <p>Σύμφωνα με τον GDPR έχεις δικαίωμα πρόσβασης, διόρθωσης, διαγραφής, περιορισμού και φορητότητας των δεδομένων σου, καθώς και δικαίωμα εναντίωσης. Πρακτικά: όλα τα δεδομένα σου φαίνονται μέσα στην εφαρμογή και μπορείς να τα αλλάξεις ή να τα σβήσεις μόνος σου όποτε θέλεις. Για διαγραφή λογαριασμού δες τη σελίδα <a href="delete-account.html">Διαγραφή λογαριασμού</a>. Έχεις επίσης δικαίωμα καταγγελίας στην <a href="https://www.dpa.gr" target="_blank" rel="noopener">Αρχή Προστασίας Δεδομένων Προσωπικού Χαρακτήρα</a>.</p>
+
+    <h2>Παιδιά</h2>
+    <p>Η εφαρμογή δεν απευθύνεται σε παιδιά κάτω των 16 ετών και δεν συλλέγουμε σκόπιμα δεδομένα τους.</p>
+
+    <h2>Αλλαγές</h2>
+    <p>Αν αλλάξει κάτι σε αυτό το κείμενο, θα αλλάξει και η ημερομηνία στην αρχή της σελίδας.</p>
+
+    <h2>Επικοινωνία</h2>
+    <p>Για οτιδήποτε σχετικό με τα δεδομένα σου, άνοιξε ένα θέμα στο <a href="https://github.com/Paschalakis/axiogram/issues" target="_blank" rel="noopener">GitHub</a>.</p>
+
+    <h2>Σημείωση</h2>
+    <p>Οι τιμές έχουν καθυστέρηση έως 15 λεπτά και δίνονται μόνο για ενημέρωση. Δεν αποτελούν επενδυτική συμβουλή.</p>
+  </section>
+
+  <section id="en" hidden>
+    <h1>Privacy policy</h1>
+    <p class="asof">Last updated: 7 December 2026</p>
+
+    <div class="card">
+      <p style="margin:0">Axiogram is a personal, non-commercial project. There are no ads, no tracking, and we never sell or share your data with third parties for commercial purposes.</p>
+    </div>
+
+    <h2>Without an account</h2>
+    <p>You can use the whole market view, the charts and the tools without signing in. In that case we store nothing about you. Your settings (language, theme, favourites, portfolio entries) stay <strong>in this browser only</strong>, in your device's local storage, and are lost if you clear the browser's data.</p>
+
+    <h2>With an account</h2>
+    <p>If you create an account (email and password, or Google), we store:</p>
+    <ul>
+      <li>your email address, or the name and email of your Google account, together with a user id — handled by Google Firebase Authentication;</li>
+      <li>your paper transactions and portfolios, any wallet addresses you added for perpetuals, your favourites, the price alerts you set, your language and home-page settings;</li>
+      <li>if you turn on notifications, a device identifier (push token) for each device you enabled them on;</li>
+      <li>if you turn on the weekly summary, the fact that you want it — it is sent to your account's email address.</li>
+    </ul>
+    <p>Only you can see this data. The database rules allow reads and writes solely by the account the data belongs to.</p>
+
+    <h2>Why we keep it</h2>
+    <p>For one reason: so your portfolio, favourites and settings follow you across devices, and so we can send the alerts you asked for. No other use, no automated decision-making, no profiling for advertising.</p>
+
+    <h2>Where it is stored</h2>
+    <p>In Google Firebase (Authentication, Cloud Firestore, Cloud Messaging), acting as our data processor. We run no database server of our own. The site is hosted on GitHub Pages which, like any web server, logs technical access data (IP address, user agent) for security and statistics; those logs are held by GitHub and we do not inspect them per user.</p>
+
+    <h2>Third parties your browser contacts</h2>
+    <p>To show prices and charts, your browser requests data from: capital.gr and euro2day.gr (Athens Exchange), Yahoo Finance and TradingView (US stocks, charts), CoinMarketCap and CoinGecko (crypto), Hyperliquid (perpetuals), Brandfetch (logos), Google (Firebase, fonts). When you open a TradingView chart, a TradingView widget loads and its own policy applies. We send none of your data to any of them — only the symbol you are looking at.</p>
+
+    <h2>How long</h2>
+    <p>As long as you have an account. The moment you delete it, everything we hold about you is deleted, immediately and permanently. We keep no backups containing personal data.</p>
+
+    <h2>Your rights</h2>
+    <p>Under the GDPR you have the right to access, correct, delete, restrict and port your data, and the right to object. In practice: all of your data is visible inside the app and you can change or erase it yourself at any time. To delete your account, see the <a href="delete-account.html">Delete account</a> page. You also have the right to complain to the <a href="https://www.dpa.gr/en" target="_blank" rel="noopener">Hellenic Data Protection Authority</a>.</p>
+
+    <h2>Children</h2>
+    <p>The app is not directed at children under 16 and we do not knowingly collect their data.</p>
+
+    <h2>Changes</h2>
+    <p>If anything in this text changes, the date at the top of the page changes with it.</p>
+
+    <h2>Contact</h2>
+    <p>For anything concerning your data, open an issue on <a href="https://github.com/Paschalakis/axiogram/issues" target="_blank" rel="noopener">GitHub</a>.</p>
+
+    <h2>Note</h2>
+    <p>Prices are delayed by up to 15 minutes and are provided for information only. They are not investment advice.</p>
+  </section>
+
+  <footer>
+    <a href="index.html">← Axiogram</a> · <a href="delete-account.html">Διαγραφή λογαριασμού / Delete account</a>
+  </footer>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById("el"), en = document.getElementById("en"), bEl = document.getElementById("bEl"), bEn = document.getElementById("bEn");
+    function set(lang) {
+      var isEn = lang === "en";
+      en.hidden = !isEn; el.hidden = isEn;
+      bEn.setAttribute("aria-pressed", String(isEn)); bEl.setAttribute("aria-pressed", String(!isEn));
+      document.documentElement.lang = isEn ? "en" : "el";
+      try { localStorage.setItem("agora-lang", isEn ? "en" : "el"); } catch (e) {}
+    }
+    var start = "el";
+    try { if (localStorage.getItem("agora-lang") === "en") start = "en"; } catch (e) {}
+    if (/^en/i.test(location.hash.replace("#", "")) || /[?&]lang=en/.test(location.search)) start = "en";
+    set(start);
+    bEl.addEventListener("click", function () { set("el"); });
+    bEn.addEventListener("click", function () { set("en"); });
+  })();
+</script>
+</body>
+</html>

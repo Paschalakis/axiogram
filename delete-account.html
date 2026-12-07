@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Διαγραφή λογαριασμού · Axiogram</title>
+<meta name="description" content="Πώς διαγράφεις τον λογαριασμό σου στο Axiogram και τι ακριβώς σβήνεται.">
+<meta name="theme-color" content="#1a1a35">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root { color-scheme: dark; --bg: #0b0c1c; --fg: #e9ebff; --mut: #a0a6c8; --acc: #7c84ff; --line: rgba(130, 142, 255, .22); --card: rgba(24, 28, 62, .66); --dng: #ff7b86; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15.5px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: radial-gradient(1000px 520px at 15% -10%, rgba(70, 80, 200, .35), transparent 60%), radial-gradient(900px 500px at 95% 5%, rgba(170, 60, 90, .18), transparent 60%); }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 26px 18px 60px; }
+  .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--fg); font-weight: 650; letter-spacing: .2px; }
+  .brand span.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 14px var(--acc); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+  .lang { display: flex; gap: 6px; }
+  .lang button { border: 1px solid var(--line); background: transparent; color: var(--mut); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: #0b0d2a; font-weight: 600; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 14px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; }
+  p, ul, ol { margin: 0 0 12px; }
+  ul, ol { padding-left: 20px; }
+  li { margin-bottom: 5px; }
+  .card { border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 14px 16px; margin: 0 0 16px; }
+  .card.dng { border-color: rgba(255, 123, 134, .3); }
+  .go { display: inline-block; margin: 6px 0 2px; padding: 11px 18px; border-radius: 12px; background: var(--acc); color: #0b0d2a; font-weight: 650; text-decoration: none; }
+  a { color: var(--acc); }
+  footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--mut); font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="brand" href="index.html"><span class="dot"></span>Axiogram</a>
+    <div class="lang"><button type="button" id="bEl" aria-pressed="true">Ελληνικά</button><button type="button" id="bEn" aria-pressed="false">English</button></div>
+  </div>
+
+  <section id="el">
+    <h1>Διαγραφή λογαριασμού</h1>
+    <p>Τον λογαριασμό σου τον διαγράφεις μόνος σου, μέσα από την εφαρμογή, σε δύο πατήματα. Δεν χρειάζεται να ζητήσεις τίποτα από κανέναν και δεν υπάρχει αναμονή.</p>
+
+    <div class="card">
+      <h2 style="margin-top:4px">Βήματα</h2>
+      <ol>
+        <li>Άνοιξε το Axiogram και συνδέσου με τον λογαριασμό που θες να διαγράψεις.</li>
+        <li>Πάτα το όνομά σου πάνω δεξιά, για να ανοίξει «Ο λογαριασμός μου».</li>
+        <li>Πάτα <strong>Διαγραφή λογαριασμού</strong>.</li>
+        <li>Πάτα <strong>ξανά</strong> το ίδιο κουμπί, που τώρα λέει «Πάτα ξανά για οριστική διαγραφή». Αυτό είναι το βήμα που δεν αναιρείται.</li>
+      </ol>
+      <a class="go" href="index.html#delete">Άνοιξε τον λογαριασμό μου</a>
+    </div>
+
+    <h2>Τι σβήνεται</h2>
+    <p>Όλα. Συγκεκριμένα:</p>
+    <ul>
+      <li>ο λογαριασμός σύνδεσης (email ή σύνδεση Google) και το αναγνωριστικό χρήστη·</li>
+      <li>οι εικονικές συναλλαγές και όλα τα χαρτοφυλάκιά σου·</li>
+      <li>οι διευθύνσεις wallet που είχες προσθέσει για perpetuals·</li>
+      <li>τα αγαπημένα σου και οι ειδοποιήσεις τιμών·</li>
+      <li>οι ρυθμίσεις σου (γλώσσα, αρχική σελίδα, εβδομαδιαία ενημέρωση) και τα αναγνωριστικά συσκευών για τις ειδοποιήσεις.</li>
+    </ul>
+    <p>Η διαγραφή είναι άμεση και οριστική. Δεν κρατάμε αντίγραφο, δεν υπάρχει περίοδος χάριτος και δεν μπορεί να γίνει επαναφορά — ούτε από εμάς.</p>
+
+    <h2>Τι μένει</h2>
+    <p>Τίποτα προσωπικό. Μένουν μόνο δύο πράγματα που δεν σε ταυτοποιούν: τα δεδομένα αγοράς (τιμές, διαγράμματα, κεφαλαιοποιήσεις) που είναι κοινά για όλους, και τα τεχνικά logs του GitHub Pages που κρατά η GitHub για ασφάλεια, όπως σε κάθε ιστοσελίδα.</p>
+    <p>Αν είχες καταχωρήσεις πριν συνδεθείς, αυτές μπορεί να έχουν μείνει στην τοπική αποθήκευση του browser σου. Για να φύγουν και αυτές, καθάρισε τα δεδομένα του site από τις ρυθμίσεις του browser, ή — αν το έχεις εγκαταστήσει στην αρχική οθόνη — διέγραψε την εφαρμογή.</p>
+
+    <div class="card dng">
+      <h2 style="margin-top:4px">Αν δεν μπορείς να συνδεθείς</h2>
+      <p style="margin:0">Αν έχεις χάσει την πρόσβαση στον λογαριασμό σου, δοκίμασε πρώτα το «Ξέχασα τον κωδικό» στην οθόνη σύνδεσης. Αν ούτε αυτό δουλεύει, άνοιξε ένα θέμα στο <a href="https://github.com/Paschalakis/axiogram/issues" target="_blank" rel="noopener">GitHub</a> και θα διαγραφεί ο λογαριασμός εντός 30 ημερών, μόλις επιβεβαιωθεί ότι σου ανήκει.</p>
+    </div>
+
+    <p>Αναλυτικά για το τι κρατάμε και γιατί: <a href="privacy.html">Πολιτική απορρήτου</a>.</p>
+  </section>
+
+  <section id="en" hidden>
+    <h1>Delete your account</h1>
+    <p>You delete your own account from inside the app, in two taps. Nothing to request from anyone, no waiting period.</p>
+
+    <div class="card">
+      <h2 style="margin-top:4px">Steps</h2>
+      <ol>
+        <li>Open Axiogram and sign in with the account you want to delete.</li>
+        <li>Tap your name at the top right to open "My account".</li>
+        <li>Tap <strong>Delete account</strong>.</li>
+        <li>Tap the same button <strong>again</strong> — it now reads "Tap again to delete permanently". That is the step that cannot be undone.</li>
+      </ol>
+      <a class="go" href="index.html#delete">Open my account</a>
+    </div>
+
+    <h2>What is deleted</h2>
+    <p>Everything. Specifically:</p>
+    <ul>
+      <li>your sign-in account (email or Google sign-in) and your user id;</li>
+      <li>your paper transactions and all of your portfolios;</li>
+      <li>any wallet addresses you added for perpetuals;</li>
+      <li>your favourites and price alerts;</li>
+      <li>your settings (language, home page, weekly summary) and the device identifiers used for notifications.</li>
+    </ul>
+    <p>Deletion is immediate and permanent. We keep no copy, there is no grace period, and it cannot be restored — not even by us.</p>
+
+    <h2>What remains</h2>
+    <p>Nothing personal. Only two things that do not identify you: the market data (prices, charts, market caps), which is the same for everyone, and the technical GitHub Pages logs that GitHub keeps for security, as with any website.</p>
+    <p>If you had entries before signing in, those may remain in your browser's local storage. To clear them too, clear the site's data in your browser settings, or — if you installed it on your home screen — delete the app.</p>
+
+    <div class="card dng">
+      <h2 style="margin-top:4px">If you cannot sign in</h2>
+      <p style="margin:0">If you have lost access to your account, try "Forgot password" on the sign-in screen first. If that does not work either, open an issue on <a href="https://github.com/Paschalakis/axiogram/issues" target="_blank" rel="noopener">GitHub</a> and the account will be deleted within 30 days, once ownership is confirmed.</p>
+    </div>
+
+    <p>For details on what we keep and why: <a href="privacy.html">Privacy policy</a>.</p>
+  </section>
+
+  <footer>
+    <a href="index.html">← Axiogram</a> · <a href="privacy.html">Πολιτική απορρήτου / Privacy policy</a>
+  </footer>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById("el"), en = document.getElementById("en"), bEl = document.getElementById("bEl"), bEn = document.getElementById("bEn");
+    function set(lang) {
+      var isEn = lang === "en";
+      en.hidden = !isEn; el.hidden = isEn;
+      bEn.setAttribute("aria-pressed", String(isEn)); bEl.setAttribute("aria-pressed", String(!isEn));
+      document.documentElement.lang = isEn ? "en" : "el";
+      try { localStorage.setItem("agora-lang", isEn ? "en" : "el"); } catch (e) {}
+    }
+    var start = "el";
+    try { if (localStorage.getItem("agora-lang") === "en") start = "en"; } catch (e) {}
+    if (/[?&]lang=en/.test(location.search)) start = "en";
+    set(start);
+    bEl.addEventListener("click", function () { set("el"); });
+    bEn.addEventListener("click", function () { set("en"); });
+  })();
+</script>
+</body>
+</html>
