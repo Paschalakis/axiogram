@@ -45,10 +45,26 @@ def fetch_stooq():
     return (days, vals) if len(days) > 200 else None
 
 
-def fetch(sym):
-    r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/" + sym,
-                     params={"period1": 0, "period2": int(time.time()) + 86400, "interval": "1d"},
-                     headers=UA, timeout=30)
+SESS = requests.Session()
+SESS.headers.update(UA)
+
+
+def warm():
+    """Το Yahoo κόβει τα αιτήματα χωρίς cookie· η ίδια διαδικασία με το fetch_foreign."""
+    try:
+        SESS.get("https://fc.yahoo.com", timeout=15)
+    except Exception:
+        pass
+    try:
+        return SESS.get("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=15).text.strip()
+    except Exception:
+        return ""
+
+
+def fetch(sym, crumb=""):
+    r = SESS.get("https://query1.finance.yahoo.com/v8/finance/chart/" + sym,
+                 params={"period1": 0, "period2": int(time.time()) + 86400,
+                         "interval": "1d", "crumb": crumb}, timeout=30)
     print("yahoo", sym + ":", r.status_code, repr(r.text[:80]))
     res = (r.json().get("chart", {}).get("result") or [None])[0]
     if not res or not res.get("timestamp"):
@@ -80,9 +96,10 @@ def main():
     if got:
         print("βρέθηκε στο stooq ·", len(got[0]), "ημέρες,",
               got[0][0].isoformat(), "→", got[0][-1].isoformat())
+    crumb = "" if got else warm()
     for sym in [] if got else CAND:
         try:
-            got = fetch(sym)
+            got = fetch(sym, crumb)
         except Exception as e:
             print("σφάλμα", sym, e)
             got = None
