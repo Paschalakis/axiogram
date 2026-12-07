@@ -1,0 +1,58 @@
+name: Ανακοινώσεις εισηγμένων
+
+# Ίδιο μοτίβο με τα υπόλοιπα: κάθε εκτέλεση ξεκινά μόνη της την επόμενη, γιατί
+# οι προγραμματισμένες εκκινήσεις του GitHub παραλείπονται συχνά.
+
+on:
+  schedule:
+    - cron: "11 * * * *"
+  workflow_dispatch:
+    inputs:
+      back:
+        description: "Πόσες σελίδες πίσω στο αρχείο (0 = μόνο οι τελευταίες)"
+        required: false
+        default: "0"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: update-announcements
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - name: Συλλογή και αποθήκευση
+        env:
+          BACK: ${{ inputs.back }}
+        run: |
+          git config user.name "news-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main || { sleep 10; continue; }
+            python scripts/fetch_announcements.py "${BACK:-0}" || exit 1
+            python scripts/build_pages.py || true
+            git add announcements.json metoxes sitemap.xml
+            if git diff --cached --quiet; then echo "Καμία αλλαγή."; exit 0; fi
+            git commit -qm "Ανακοινώσεις $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git push -q origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1
+
+      - name: Εκκίνηση της επόμενης εκτέλεσης
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep $(( 3600 - $(date +%s) % 3600 + 60 ))
+          gh workflow run update-announcements.yml --ref main -R "$GITHUB_REPOSITORY" \
+            || echo "Η νέα εκκίνηση δεν πέρασε· θα συνεχίσει το πρόγραμμα του GitHub."
