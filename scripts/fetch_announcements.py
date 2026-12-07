@@ -25,6 +25,7 @@ FEED = "https://athens.euronext.com/el/rss/issuer-announcements"
 UA = {"User-Agent": "Mozilla/5.0 (compatible; AxiogramBot/1.0; +https://axiogram.eu)",
       "Accept": "application/rss+xml,application/xml;q=0.9,*/*;q=0.8"}
 OUT = "announcements.json"
+BASE = "https://athens.euronext.com/el/more-options/announcements/"
 KEEP_DAYS = 400
 MAX_ITEMS = 4000
 
@@ -72,7 +73,8 @@ def parse(body):
                 pass
         if ts is None:
             continue
-        out.append([ts, sym, kind(title), title[:180], link])
+        short = link[len(BASE):] if link.startswith(BASE) else link
+        out.append([ts, sym, kind(title), title[:150], short])
     return out
 
 
@@ -94,6 +96,8 @@ def main():
     old = safe.read_json(OUT, {}) or {}
     items = {}
     for a in old.get("a", []):
+        if a[4].startswith(BASE):          # παλιά μορφή με πλήρες URL
+            a = a[:4] + [a[4][len(BASE):]]
         items[a[4]] = a
 
     body = get(FEED)
@@ -134,7 +138,7 @@ def main():
     n_own = sum(1 for a in all_items if a[2] == "own")
     n_ins = sum(1 for a in all_items if a[2] == "insider")
     safe.write_json(OUT, {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
-                          "src": "Euronext Athens", "a": all_items})
+                          "src": "Euronext Athens", "base": BASE, "a": all_items})
     print("σύνολο:", len(all_items), "· ίδιες μετοχές:", n_own, "· υπόχρεα πρόσωπα:", n_ins)
     if all_items:
         print("παλαιότερη:", datetime.fromtimestamp(all_items[-1][0], timezone.utc).date())
