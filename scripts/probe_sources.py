@@ -1,0 +1,156 @@
+"""Ανιχνευτής πηγών: τι δίνει κάθε site και αν επιτρέπεται η άντληση.
+
+Τρέχει μόνο χειροκίνητα, από το workflow «probe». Δεν γράφει τίποτα στο repo,
+απλώς τυπώνει ό,τι βρει στα logs.
+"""
+import re
+import sys
+import urllib.request
+import urllib.error
+
+UA = "Mozilla/5.0 (compatible; AxiogramBot/1.0; +https://axiogram.eu)"
+
+
+def get(url, limit=400000):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml,application/atom+xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "el-GR,el;q=0.9,en;q=0.8",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            raw = r.read(limit)
+            return r.status, r.headers.get("Content-Type", ""), r.geturl(), raw
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get("Content-Type", "") if e.headers else "", url, b""
+    except Exception as e:
+        return 0, "err:" + e.__class__.__name__ + ":" + str(e)[:120], url, b""
+
+
+def text(raw):
+    for enc in ("utf-8", "windows-1253", "iso-8859-7"):
+        try:
+            return raw.decode(enc)
+        except Exception:
+            pass
+    return raw.decode("utf-8", "replace")
+
+
+def head(url, note=""):
+    st, ct, final, raw = get(url)
+    print("\n" + "=" * 78)
+    print("URL   :", url, ("  <<" + note if note else ""))
+    print("status:", st, "| type:", ct[:60], "| bytes:", len(raw))
+    if final != url:
+        print("final :", final)
+    return st, ct, final, text(raw) if raw else ""
+
+
+def links(html, pat, cap=40):
+    out, seen = [], set()
+    for m in re.finditer(r'(?:href|src)\s*=\s*["\']([^"\']+)["\']', html, re.I):
+        u = m.group(1)
+        if re.search(pat, u, re.I) and u not in seen:
+            seen.add(u)
+            out.append(u)
+            if len(out) >= cap:
+                break
+    return out
+
+
+def feed_links(html):
+    out = []
+    for m in re.finditer(r'<link[^>]+>', html, re.I):
+        tag = m.group(0)
+        if re.search(r'atom\+xml|rss\+xml', tag, re.I):
+            out.append(" ".join(tag.split()))
+    return out
+
+
+def titles(html, cap=12):
+    out = []
+    for m in re.finditer(r'<(h[1-4]|td|a)[^>]*>(.{3,140}?)</\1>', html, re.I | re.S):
+        t = re.sub(r'<[^>]+>', ' ', m.group(2))
+        t = " ".join(t.split())
+        if len(t) > 12 and not re.match(r'^(Skip|Main|Back|Log|Search|Menu)', t):
+            out.append(t)
+            if len(out) >= cap:
+                break
+    return out
+
+
+def robots(host):
+    st, ct, final, html = head(host.rstrip("/") + "/robots.txt", "robots")
+    if html:
+        keep = [l for l in html.splitlines() if l.strip() and not l.strip().startswith("#")]
+        print("robots (πρώτες 40 γραμμές):")
+        for l in keep[:40]:
+            print("   ", l.strip()[:110])
+
+
+# ---------------------------------------------------------------- ΑΘΕΞ / Euronext Athens
+def probe_athex():
+    print("\n\n##################### ΑΘΕΞ / EURONEXT ATHENS #####################")
+    robots("https://www.athexgroup.gr")
+    robots("https://athens.euronext.com")
+
+    for u in ["https://www.athexgroup.gr/rss-feeds",
+              "https://athens.euronext.com/en/rss",
+              "https://athens.euronext.com/el/rss"]:
+        st, ct, final, html = head(u, "σελίδα με τα feeds")
+        if not html:
+            continue
+        print("link rel=alternate:", feed_links(html) or "—")
+        ls = links(html, r'(rss|atom|feed)')
+        print("σύνδεσμοι feed:")
+        for l in ls[:25]:
+            print("   ", l[:160])
+
+    for u in ["https://athens.euronext.com/el/more-options/announcements",
+              "https://athens.euronext.com/en/more-options/announcements",
+              "https://www.athexgroup.gr/el/market-data/announcements"]:
+        st, ct, final, html = head(u, "λίστα ανακοινώσεων")
+        if not html:
+            continue
+        print("έχει markup λίστας:", "ναι" if re.search(r'<t(able|body)', html, re.I) else "όχι (ίσως JS)")
+        print("δείγμα τίτλων:")
+        for t in titles(html):
+            print("   -", t[:120])
+        print("σύνδεσμοι ανακοινώσεων:")
+        for l in links(html, r'announcement|anakoinos|/el/.*/\d{4,}', 12):
+            print("   ", l[:150])
+        for kw, lab in [(r'ιδίων μετοχών|own shares', "ΙΔΙΕΣ ΜΕΤΟΧΕΣ"),
+                        (r'υπόχρεων|managers.?\s*transactions|art(icle)?\.?\s*19', "ΥΠΟΧΡΕΑ ΠΡΟΣΩΠΑ")]:
+            print(lab, "στη σελίδα:", "ΝΑΙ" if re.search(kw, html, re.I) else "όχι")
+
+
+# ---------------------------------------------------------------- Επιτροπή Κεφαλαιαγοράς
+def probe_hcmc():
+    print("\n\n##################### ΕΠΙΤΡΟΠΗ ΚΕΦΑΛΑΙΑΓΟΡΑΣ #####################")
+    robots("https://www.hcmc.gr")
+    for u in ["https://www.hcmc.gr/el_GR/web/portal/home",
+              "https://www.hcmc.gr/",
+              "https://www.hcmc.gr/en_US/web/portal/home"]:
+        st, ct, final, html = head(u, "αρχική")
+        if not html:
+            continue
+        pat = r'short|αρνητικ|arnitik|net.?short|ssr'
+        ls = links(html, pat, 30)
+        print("υποψήφιοι σύνδεσμοι για short:")
+        for l in ls:
+            print("   ", l[:170])
+        if ls:
+            break
+    # αρχεία που συνήθως δημοσιεύονται
+    for u in ["https://www.hcmc.gr/el_GR/web/portal/shortselling",
+              "https://www.hcmc.gr/el_GR/web/portal/netshortpositions"]:
+        head(u, "πιθανή σελίδα short")
+
+
+if __name__ == "__main__":
+    what = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if what in ("all", "athex"):
+        probe_athex()
+    if what in ("all", "hcmc"):
+        probe_hcmc()
+    print("\n\n— τέλος ανίχνευσης —")
