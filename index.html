@@ -1223,6 +1223,30 @@ body[data-cat="pf"] #view-portfolio .phead h2 { background: linear-gradient(90de
 .annl .annt { font-style: normal; border-radius: 999px; padding: 1px 7px; font-size: 11px; font-weight: 650; background: var(--line); color: var(--fg); }
 .annl .annt.own { background: rgba(110, 180, 255, .18); color: #8fc4ff; }
 .annl .annt.insider { background: rgba(255, 190, 90, .18); color: #ffc46b; }
+/* πιο συμμαζεμένο παράθυρο μετοχής */
+.drawer { gap: 11px; padding-top: max(16px, env(safe-area-inset-top, 0px)); padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+.dh h2 { font-size: 19px; }
+.bigp .p, html .bigp .p { font-size: 31px; }
+.bigp { gap: 4px 10px; }
+.readout { font-size: 12.5px; min-height: 17px; }
+.ctool { gap: 6px; }
+.ctool .seg2 button { padding: 4px 9px; font-size: 12.5px; }
+.indbar { gap: 5px; }
+.indbar .indb { padding: 4px 9px; font-size: 12px; }
+.indbar .note { font-size: 11.5px; }
+.kv div { padding: 7px 0; }
+.dsub { margin: 2px 0 -6px; font-size: 14.5px; }
+/* δευτερεύουσες ενότητες: διπλωμένες, ανοίγουν με ένα πάτημα */
+.dsec { border-top: 1px solid var(--line); }
+.dsec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; font-size: 14.5px; font-weight: 700; }
+.dsec > summary::-webkit-details-marker { display: none; }
+.dsec > summary::after { content: "⌄"; color: var(--muted); font-size: 16px; line-height: 1; transition: transform .15s; }
+.dsec[open] > summary::after { transform: rotate(180deg); }
+.dsec > summary:hover { color: var(--accent); }
+.dsec > summary .cnt2 { margin-left: auto; margin-right: 4px; color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.dsec .kv div:first-child, .dsec .kv div:nth-child(2) { border-top: 0; }
+.dsec > *:last-child { margin-bottom: 9px; }
+@media (max-width: 640px) { .drawer { gap: 10px; } .bigp .p, html .bigp .p { font-size: 28px; } }
 /* διακριτική προτροπή εγκατάστασης (μόνο σε κινητά) */
 .ipbar { position: fixed; z-index: 17; left: 8px; right: 8px; bottom: calc(var(--navh, 0px) + 8px); display: none; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 -2px 10px rgba(0, 0, 0, .18), 0 18px 44px rgba(0, 0, 0, .5); }
 .ipbar[hidden] { display: none; }
@@ -2238,6 +2262,7 @@ var EN_EXACT = {
   "Μπήκε": "Listed",
   "σήμερα": "today",
   "χθες": "yesterday",
+  "Περισσότερα στοιχεία": "More details",
   "Πολιτική απορρήτου": "Privacy policy",
   "Ημερήσιο δελτίο": "Daily market report",
   "Όλες οι μετοχές του Χ.Α.": "All Athens Exchange stocks",
@@ -3224,6 +3249,13 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     document.getElementById("divnote").textContent = "Ημερομηνία αποκοπής: από αυτή τη μέρα η μετοχή διαπραγματεύεται χωρίς το μέρισμα. Πηγή: Yahoo Finance.";
     document.getElementById("divsec").hidden = false;
   })();
+  /* Δευτερεύουσα ενότητα του παραθύρου: διπλωμένη, με μετρητή αν υπάρχει. */
+  function dsec(title, body, n, open) {
+    if (!body) return "";
+    return '<details class="dsec"' + (open ? " open" : "") + "><summary>" + title +
+      (n ? '<span class="cnt2">' + n + "</span>" : "") + "</summary>" + body + "</details>";
+  }
+
   /* ===================== Ανοιχτές θέσεις short ===================== */
   var SHORT = null, shAsked = false, shErr = false, shQ = [];
   function loadShort(cb) {
@@ -3251,12 +3283,12 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     if (!mine.length) return "";
     var tot = 0;
     mine.forEach(function (r) { tot += r[3] || 0; });
-    var h = '<h3 class="dsub">Ανοιχτές θέσεις short</h3><dl class="kv num">';
+    var h = '<dl class="kv num">';
     h += kv("Σύνολο δηλωμένων θέσεων", nf2.format(tot) + "%");
     mine.forEach(function (r) { h += kv(r[2], nf2.format(r[3]) + "% · από " + fmtDate(r[4])); });
     h += "</dl>";
     h += '<p class="note" style="margin:0">Δημοσιοποιούνται μόνο οι θέσεις πάνω από το όριο του κανονισμού για τις ανοικτές πωλήσεις. Πηγή: Επιτροπή Κεφαλαιαγοράς' + (SHORT.asof ? ", στοιχεία " + fmtDate(SHORT.asof) : "") + ".</p>";
-    return h;
+    return dsec("Ανοιχτές θέσεις short", h, nf2.format(tot) + "%", false);
   }
 
   /* ===================== Ανακοινώσεις εισηγμένων ===================== */
@@ -3285,7 +3317,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     for (var i = 0; i < ANN.a.length && mine.length < 8; i++) if (ANN.a[i][1] === sym) mine.push(ANN.a[i]);
     if (!mine.length) return "";
     var base = ANN.base || "";
-    var h = '<h3 class="dsub">Ανακοινώσεις</h3><ul class="newsl annl">';
+    var h = '<ul class="newsl annl">';
     h += mine.map(function (a) {
       var d = new Date(a[0] * 1000), lab = ANN_LBL[a[2]] || "";
       var url = /^https?:/.test(a[4]) ? a[4] : base + a[4];
@@ -3293,7 +3325,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
         (isNaN(d) ? "" : d.toLocaleDateString(LOC, { day: "2-digit", month: "2-digit", year: "numeric" })) +
         (lab ? ' · <i class="annt ' + a[2] + '">' + lab + "</i>" : "") + "</span></li>";
     }).join("") + "</ul>";
-    return h;
+    return dsec("Ανακοινώσεις", h, mine.length, false);
   }
 
   function exHtml(s) {
@@ -3312,7 +3344,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     if (e.sh) k += kv("Αριθμός μετοχών", compactN(e.sh));
     if (e.fl && e.sh) k += kv("Ελεύθερη διασπορά", nf0.format(Math.min(100, e.fl / e.sh * 100)) + "%");
     if (e.earn) k += kv("Επόμενα αποτελέσματα", fmtDate(e.earn));
-    if (h || k) h = '<h3 class="dsub">Θεμελιώδη</h3>' + h + (k ? '<dl class="kv num">' + k + "</dl>" : "");
+    if (h || k) h = dsec("Θεμελιώδη", h + (k ? '<dl class="kv num">' + k + "</dl>" : ""), 0, false);
     var d = "", t12 = div12(e);
     if (e.dy) d += kv("Απόδοση μερίσματος", pct(e.dy * 100));
     if (t12) d += kv("Μέρισμα 12 μηνών", fmtC(t12));
@@ -3320,14 +3352,15 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     if (e.payd) d += kv("Πληρωμή", fmtDate(e.payd));
     if (e.pay) d += kv("Ποσοστό διανομής κερδών", pct(e.pay * 100));
     if (d || (e.divs && e.divs.length)) {
-      h += '<h3 class="dsub">Μερίσματα</h3>' + (d ? '<dl class="kv num">' + d + "</dl>" : "");
-      if (e.divs && e.divs.length) h += '<div class="divhist num">' + e.divs.slice(0, 8).map(function (x) { return "<span>" + fmtDate(x[0]) + " · " + fmtC(x[1]) + "</span>"; }).join("") + "</div>";
+      var db = (d ? '<dl class="kv num">' + d + "</dl>" : "");
+      if (e.divs && e.divs.length) db += '<div class="divhist num">' + e.divs.slice(0, 8).map(function (x) { return "<span>" + fmtDate(x[0]) + " · " + fmtC(x[1]) + "</span>"; }).join("") + "</div>";
+      h += dsec("Μερίσματα", db, 0, false);
     }
     if (e.news && e.news.length) {
-      h += '<h3 class="dsub">Ειδήσεις</h3><ul class="newsl">' + e.news.map(function (n) {
+      h += dsec("Ειδήσεις", '<ul class="newsl">' + e.news.map(function (n) {
         var dt = n.d ? fmtDate(n.d.slice(0, 10)) + (n.d.length > 10 ? " " + n.d.slice(11) : "") : "";
         return '<li><a href="' + esc(n.u) + '" target="_blank" rel="noopener">' + esc(n.t) + "</a><span>capital.gr" + (dt ? " · " + dt : "") + "</span></li>";
-      }).join("") + "</ul>";
+      }).join("") + "</ul>", e.news.length, false);
     }
     if (h) h += '<p class="note" style="margin:0">Θεμελιώδη και μερίσματα από Yahoo Finance, ειδήσεις από capital.gr' + (EXD.updated ? " (ενημέρωση " + fmtDate(EXD.updated.slice(0, 10)) + " " + EXD.updated.slice(11, 16) + ")" : "") + ".</p>";
     return h;
@@ -3681,10 +3714,16 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       '<div class="dh"><div><h2 id="dname">' + esc(s.dsym) + (s.name ? " · " + esc(s.name) : "") + '</h2><div class="sec">Χρηματιστήριο Αθηνών</div></div><button type="button" class="close" id="dclose" aria-label="Κλείσιμο">×</button></div>' +
       '<div class="bigp"><span class="p num" data-pk="' + esc(s.sym) + '" data-pv="' + s.price + '">' + fmtC(s.price) + "</span>" + chgHtml(s.chg) + '<span class="sec" style="color:var(--muted)">σήμερα</span></div>' +
       chartBlock(s) +
-      '<dl class="kv num">' + kv("Κλάδος", esc(s.sector)) + kv("Προηγ. κλείσιμο (υπολογισμός)", fmtC(s.prev)) + kv("Μεταβολή", sgn(s.diff) + fmtC(Math.abs(s.diff))) +
-      (HAS_VOL ? kv("Όγκος σήμερα", s.vol ? nf0.format(s.vol) + " τεμ." : "Καμία συναλλαγή") + kv("Τζίρος (περίπου)", s.vol ? money(s.vol * s.price).replace(" εκ. €", " εκ. €") : "—") + kv("Τελευταία συναλλαγή", s.lu || "—") : "") +
+      /* τα βασικά πρώτα· τα υπόλοιπα διπλωμένα, για να μη μακραίνει το παράθυρο */
+      '<dl class="kv num">' + kv("Κλάδος", esc(s.sector)) +
+      (HAS_VOL ? kv("Όγκος σήμερα", s.vol ? nf0.format(s.vol) + " τεμ." : "Καμία συναλλαγή") + kv("Τζίρος (περίπου)", s.vol ? money(s.vol * s.price) : "—") : "") +
       (s.w7 != null ? kv("7 ημέρες", sgn(s.w7) + nf2.format(Math.abs(s.w7)) + "%") : "") +
-      (s.mcap ? kv("Κεφαλαιοποίηση", money(s.mcap)) + kv("Μερίδιο αγοράς", nf2.format(s.mcap / totalCap * 100) + "%") + kv("Θέση ως προς την αξία", s.rank + " από " + withCap.length) : kv("Κεφαλαιοποίηση", "—")) + kv("Θέση ως προς τη μεταβολή", rc + " από " + N) + "</dl>" +
+      kv("Κεφαλαιοποίηση", s.mcap ? money(s.mcap) : "—") + "</dl>" +
+      dsec("Περισσότερα στοιχεία", '<dl class="kv num">' +
+        kv("Προηγ. κλείσιμο (υπολογισμός)", fmtC(s.prev)) + kv("Μεταβολή", sgn(s.diff) + fmtC(Math.abs(s.diff))) +
+        (HAS_VOL ? kv("Τελευταία συναλλαγή", s.lu || "—") : "") +
+        (s.mcap ? kv("Μερίδιο αγοράς", nf2.format(s.mcap / totalCap * 100) + "%") + kv("Θέση ως προς την αξία", s.rank + " από " + withCap.length) : "") +
+        kv("Θέση ως προς τη μεταβολή", rc + " από " + N) + "</dl>", 0, false) +
       (holdingLine(s.sym)) +
       shortHtml(s.sym) +
       annHtml(s.sym) +
