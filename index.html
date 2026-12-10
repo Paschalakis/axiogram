@@ -1416,8 +1416,20 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
 
 /* ===== Νέα δομή: ενιαίο μενού, συμπτυγμένος πίνακας, chips ===== */
 .xtra { text-shadow: none !important; box-shadow: none !important; background: var(--dk-head) !important; border-color: var(--dk-line) !important; color: var(--fg) !important; }
-.xtra .vi svg { filter: none !important; color: #ff8a1a; }
-.xtra:hover { border-color: #ff8a1a !important; }
+/* Τα τρία βοηθητικά πλακίδια: ήσυχα όσο δεν τα αγγίζεις, χρώμα μόλις τα αγγίξεις. */
+.xtra .vi svg { filter: none !important; color: var(--muted); transition: color .15s ease, transform .15s ease; }
+.xtra { transition: border-color .15s ease, background-color .15s ease, transform .12s ease; }
+/* το :not() φυλάει το επιλεγμένο πλακίδιο: δεν το σβήνει ούτε το hover ούτε η αφή */
+.xtra:not([aria-pressed="true"]):hover { border-color: var(--accent) !important; background: var(--accent-soft) !important; color: var(--fg) !important; }
+.xtra:not([aria-pressed="true"]):hover .vi svg { color: var(--accent); transform: translateY(-1px) scale(1.06); }
+.xtra:focus-visible { border-color: var(--accent) !important; outline: 2px solid var(--accent); outline-offset: 2px; }
+.xtra:active { transform: scale(.97); }
+.xtra:active .vi svg { transform: none; }
+@media (hover: none) {
+  .xtra:not([aria-pressed="true"]):hover { background: var(--dk-head) !important; border-color: var(--dk-line) !important; color: var(--fg) !important; }
+  .xtra:not([aria-pressed="true"]):hover .vi svg { color: var(--muted); transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .xtra, .xtra .vi svg { transition: none; } .xtra:hover .vi svg, .xtra:active { transform: none; } }
 .xtra[aria-pressed="true"] { background: var(--accent) !important; color: var(--on-accent) !important; border-color: transparent !important; }
 .xtra[aria-pressed="true"] .vi svg { color: inherit; }
 .dashsec .dashtg { display: inline-flex; align-items: center; gap: 6px; }
