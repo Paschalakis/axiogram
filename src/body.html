@@ -360,7 +360,7 @@ body.pfhide .sens { filter: blur(9px); user-select: none; }
 .brandh .brandmark { flex: none; border-radius: 8px; box-shadow: 0 4px 14px rgba(91, 124, 250, .35); }
 @media (max-width: 640px) { .brandh .brandmark { width: 26px; height: 26px; } .brandh { gap: 8px; } }
 .mktsw { align-self: flex-start; }
-#view-market[data-mkt="us"] > *:not(.mktrow):not(#xlist):not(#hero):not(#dashsec), #view-market[data-mkt="c"] > *:not(.mktrow):not(#xlist):not(#hero):not(#dashsec) { display: none !important; }
+#view-market[data-mkt="us"] > *:not(.mktrow):not(#xlist):not(#hero):not(#dashsec):not(#newlist):not(#altmv):not(#altsec):not(#altdiv):not(#secchips), #view-market[data-mkt="c"] > *:not(.mktrow):not(#xlist):not(#hero):not(#dashsec):not(#newlist):not(#altmv):not(#altsec):not(#altdiv):not(#secchips) { display: none !important; }
 .mktrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .cmpbtn { gap: 6px; height: 38px; }
 .cmpsel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -1055,6 +1055,12 @@ body[data-cat="pf"] #view-portfolio .phead h2 { background: linear-gradient(90de
 .annl .annt { font-style: normal; border-radius: 999px; padding: 1px 7px; font-size: 11px; font-weight: 650; background: var(--line); color: var(--fg); }
 .annl .annt.own { background: rgba(110, 180, 255, .18); color: #8fc4ff; }
 .annl .annt.insider { background: rgba(255, 190, 90, .18); color: #ffc46b; }
+/* ---- ενότητες για ΗΠΑ και crypto ---- */
+.altmovers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .altmovers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .altmovers { grid-template-columns: minmax(0, 1fr); } }
+#altsecs .secchip { cursor: default; }
+#altsecs .secchip:hover { border-color: var(--line); }
 /* ---- ετικέτες κάτω από τα εικονίδια ---- */
 .pftools .dkicon, .mktrow .dkicon { flex-direction: column; gap: 2px; width: auto; min-width: 58px; height: auto; border-radius: 14px; padding: 7px 8px 6px; }
 .iclab { display: block; font-size: 10.5px; font-weight: 600; line-height: 1.1; color: var(--muted); letter-spacing: .01em; }
@@ -1274,7 +1280,7 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
 .secchips::-webkit-scrollbar { display: none; }
 .secchips button { flex: none; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--dk-line); background: var(--dk-head); color: var(--fg); font: 600 13px var(--font-body); cursor: pointer; }
 .secchips button:hover { border-color: var(--accent); }
-#view-market[data-mkt="us"] .secchips, #view-market[data-mkt="c"] .secchips { display: none; }
+/* οι συντομεύσεις ισχύουν πλέον σε όλες τις αγορές· το περιεχόμενό τους αλλάζει με JS */
 @media (max-width: 640px) {
   .navrow { position: fixed; left: 0; right: 0; bottom: 0; z-index: 16; display: flex; gap: 2px; padding: 6px max(6px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -8px 26px rgba(0, 0, 0, .3); }
   .navrow .cats, .navrow .extras { display: contents !important; }
@@ -1398,6 +1404,23 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
     <div class="sechead"><div><h2>Νέα στο CoinMarketCap</h2><p class="secdesc">Τα νομίσματα που καταχωρήθηκαν πιο πρόσφατα. Νέο δεν σημαίνει καλό: οι περισσότερες νέες εισαγωγές δεν αντέχουν στον χρόνο.</p></div></div>
     <div class="panel tablewrap"><table><thead><tr><th class="l">Όνομα</th><th class="num">Τιμή</th><th class="num">24ω</th><th class="num hide-s">Κεφαλαιοποίηση</th><th class="num">Μπήκε</th></tr></thead><tbody id="nrows"></tbody></table></div>
     <p class="foot">Πάτα μια γραμμή για να δεις το νόμισμα. Πηγή: CoinMarketCap.</p>
+  </section>
+  <section id="altmv" hidden aria-label="Κορυφαίες κινήσεις">
+    <div class="sechead"><div><h2>Κορυφαίες κινήσεις</h2><p class="secdesc" id="altmvdesc"></p></div></div>
+    <div class="altmovers">
+      <div class="panel"><h2 id="altbigh">Μεγαλύτερες</h2><div id="altbig"></div></div>
+      <div class="panel"><h2>Κορυφαίες άνοδοι</h2><div id="altup"></div></div>
+      <div class="panel"><h2>Κορυφαίες πτώσεις</h2><div id="altdn"></div></div>
+    </div>
+  </section>
+  <section id="altsec" hidden aria-label="Ομάδες">
+    <div class="sechead"><div><h2 id="altsech">Κλάδοι</h2><p class="secdesc" id="altsecdesc"></p></div></div>
+    <div class="sectors" id="altsecs"></div>
+  </section>
+  <section id="altdiv" hidden aria-label="Μερίσματα">
+    <div class="sechead"><div><h2>Μερίσματα</h2><p class="secdesc">Οι υψηλότερες μερισματικές αποδόσεις ανάμεσα στις αμερικανικές μετοχές που παρακολουθούμε.</p></div></div>
+    <div class="panel"><div id="altdivnext"></div></div>
+    <p class="note" id="altdivnote">Η απόδοση υπολογίζεται στα μερίσματα των τελευταίων δώδεκα μηνών· δεν εγγυάται ότι θα επαναληφθούν.</p>
   </section>
   <section class="stats" aria-label="Σύνοψη αγοράς" id="stats"></section>
 
@@ -1857,6 +1880,40 @@ var EN_EXACT = {
   "Θέμα": "Theme",
   "Κοινοποίηση": "Share",
   "Προσαρμογή": "Customise",
+  "Μετοχές": "Stocks",
+  "Νομίσματα": "Coins",
+  "Νέα": "New",
+  "Ομάδες": "Groups",
+  "Μεγαλύτερα": "Largest",
+  "Τα μεγαλύτερα νομίσματα, και όσα ανέβηκαν ή έπεσαν περισσότερο το τελευταίο 24ωρο.": "The largest coins, and those that rose or fell most in the last 24 hours.",
+  "Πού κινείται το χρήμα: κατά μέγεθος, και χωριστά τα σταθερά και τα memecoins.": "Where the money sits: by size, with stablecoins and memecoins shown separately.",
+  "Πώς πάει σήμερα κάθε κλάδος, με βάρος την κεφαλαιοποίηση.": "How each sector is doing today, weighted by market capitalisation.",
+  "Οι υψηλότερες μερισματικές αποδόσεις ανάμεσα στις αμερικανικές μετοχές που παρακολουθούμε.": "The highest dividend yields among the US stocks we track.",
+  "Η απόδοση υπολογίζεται στα μερίσματα των τελευταίων δώδεκα μηνών· δεν εγγυάται ότι θα επαναληφθούν.": "The yield is based on the last twelve months of dividends; it does not guarantee they will be repeated.",
+  "νόμισμα": "coin",
+  "μετοχή": "stock",
+  "Σταθερά (stablecoins)": "Stablecoins",
+  "Memecoins": "Memecoins",
+  "νομίσματα": "coins",
+  "Ηλεκτρονική τεχνολογία": "Electronic Technology",
+  "Υπηρεσίες τεχνολογίας": "Technology Services",
+  "Λιανεμπόριο": "Retail Trade",
+  "Τεχνολογία υγείας": "Health Technology",
+  "Καταναλωτικά μη διαρκή": "Consumer Non-Durables",
+  "Καταναλωτικά διαρκή": "Consumer Durables",
+  "Επικοινωνίες": "Communications",
+  "Κοινή ωφέλεια": "Utilities",
+  "Υπηρεσίες υγείας": "Health Services",
+  "Καταναλωτικές υπηρεσίες": "Consumer Services",
+  "Μεταφορές": "Transportation",
+  "Επιχειρηματικές υπηρεσίες": "Commercial Services",
+  "Χημικά & υλικά": "Process Industries",
+  "Μέταλλα & ορυχεία": "Non-Energy Minerals",
+  "Βιομηχανικές υπηρεσίες": "Industrial Services",
+  "Διανομή": "Distribution Services",
+  "Διάφορα": "Miscellaneous",
+  "μετοχές": "stocks",
+  "τίτλοι": "securities",
   "Πολιτική απορρήτου": "Privacy policy",
   "Ημερήσιο δελτίο": "Daily market report",
   "Όλες οι μετοχές του Χ.Α.": "All Athens Exchange stocks",
@@ -2559,6 +2616,8 @@ var EN_SUB = [
   ["Όλες", "All"],
   ["μετοχές", "stocks"],
   ["μετοχή", "stock"],
+  ["νομίσματα", "coins"],
+  ["νόμισμα", "coin"],
   [" τρισ.", " tn"],
   [" δισ. €", " bn €"],
   [" εκ. €", " m €"],
@@ -2885,6 +2944,126 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     addEventListener("resize", all, { passive: true });
     setTimeout(all, 400); setTimeout(all, 1500); setInterval(all, 4000);
   })();
+
+  /* Οι συντομεύσεις αλλάζουν ανά αγορά, γιατί οι ενότητες δεν είναι ίδιες. */
+  var CHIPS = {
+    gr: [["stats", "Επισκόπηση"], ["mvhead", "Κορυφαίες κινήσεις"], ["secsec", "Κλάδοι"], ["allsec", "Όλες οι μετοχές"], ["divsec", "Μερίσματα"]],
+    us: [["xlist", "Μετοχές"], ["altmv", "Κορυφαίες κινήσεις"], ["altsec", "Κλάδοι"], ["altdiv", "Μερίσματα"]],
+    c: [["xlist", "Νομίσματα"], ["newlist", "Νέα"], ["altmv", "Κορυφαίες κινήσεις"], ["altsec", "Ομάδες"]]
+  };
+  function renderChips() {
+    var bar = document.getElementById("secchips");
+    if (!bar) return;
+    var list = CHIPS[mkt] || CHIPS.gr;
+    var html = list.filter(function (c) {
+      var el = document.getElementById(c[0]);
+      return el && !el.hidden;
+    }).map(function (c) {
+      return '<button type="button" data-jump="' + c[0] + '">' + c[1] + "</button>";
+    }).join("");
+    if (bar.getAttribute("data-for") === mkt && bar.innerHTML === html) return;
+    bar.innerHTML = html;
+    bar.setAttribute("data-for", mkt);
+  }
+
+  /* ===================== Ενότητες για ΗΠΑ και crypto =====================
+     Χωριστές από τις ελληνικές, ώστε η αγορά που χρησιμοποιείται περισσότερο
+     να μην κινδυνεύει από αυτές τις αλλαγές. */
+  var CBAND = [[1, 10, "Top 10"], [11, 100, "Θέσεις 11–100"], [101, 500, "Θέσεις 101–500"]];
+  function altRow(it, mode) {
+    var fk = it.k + ":" + it.id;
+    return '<button type="button" class="mrow" data-xid="' + esc(fk) + '">' + logoBox(it.s, it.img) +
+      '<div class="nm"><b>' + esc(it.s) + "</b><span>" + esc(it.n || "—") + "</span></div>" +
+      '<div class="px num"><div class="price"' + (mode === "cap" ? "" : ' data-pk="' + esc(fk) + '" data-pv="' + it.p + '"') + ">" +
+      (mode === "cap" ? (it.m ? money(it.m) : "—") : (it.p == null ? "—" : fmtC(it.p))) + "</div>" + chgHtml(it.c) + "</div></button>";
+  }
+  function plural(n, one, many) { return n === 1 ? one : many; }
+  function secTile(name, n, cap, chg, unit) {
+    return '<div class="secchip"><b>' + esc(name) + '</b><span class="num">' + n + " " + (unit || "τίτλοι") +
+      (cap ? " · " + money(cap) : "") + "</span>" + (chg == null ? "" : chgHtml(chg)) + "</div>";
+  }
+  function wchg(list) {
+    var tot = 0, acc = 0;
+    list.forEach(function (x) { if (x.m > 0 && x.c != null) { tot += x.m; acc += x.c * x.m; } });
+    return tot ? acc / tot : null;
+  }
+  function renderAlt() {
+    var mv = document.getElementById("altmv"), sc = document.getElementById("altsec"), dv = document.getElementById("altdiv");
+    if (!mv) return;
+    if (mkt === "gr") { mv.hidden = sc.hidden = dv.hidden = true; return; }
+    var items = xItems().filter(function (x) { return x.p != null; });
+    if (!items.length) { mv.hidden = sc.hidden = dv.hidden = true; return; }
+    var isC = mkt === "c";
+
+    /* --- κορυφαίες κινήσεις --- */
+    var byCap = items.slice().filter(function (x) { return x.m > 0; }).sort(function (a, b) { return b.m - a.m; });
+    /* κατώφλι ρευστότητας, για να μη βγαίνουν «πρωταθλητές» ψίχουλα */
+    var liq = items.filter(function (x) { return x.c != null && (isC ? (x.m || 0) > 5e7 : (x.v || 0) > 1e5); });
+    var byChg = liq.slice().sort(function (a, b) { return b.c - a.c; });
+    document.getElementById("altbig").innerHTML = byCap.slice(0, 5).map(function (x) { return altRow(x, "cap"); }).join("") || '<p class="note">—</p>';
+    document.getElementById("altup").innerHTML = byChg.slice(0, 5).map(function (x) { return altRow(x); }).join("") || '<p class="note">—</p>';
+    document.getElementById("altdn").innerHTML = byChg.slice(-5).reverse().map(function (x) { return altRow(x); }).join("") || '<p class="note">—</p>';
+    document.getElementById("altbigh").textContent = isC ? "Μεγαλύτερα" : "Μεγαλύτερες";
+    document.getElementById("altmvdesc").textContent = isC
+      ? "Τα μεγαλύτερα νομίσματα, και όσα ανέβηκαν ή έπεσαν περισσότερο το τελευταίο 24ωρο."
+      : "Οι μεγαλύτερες εταιρείες, και οι μετοχές που ανέβηκαν και έπεσαν περισσότερο σήμερα.";
+    mv.hidden = false;
+
+    /* --- κλάδοι (ΗΠΑ) ή ομάδες (crypto) --- */
+    var tiles = "";
+    if (isC) {
+      document.getElementById("altsech").textContent = "Ομάδες";
+      document.getElementById("altsecdesc").textContent = "Πού κινείται το χρήμα: κατά μέγεθος, και χωριστά τα σταθερά και τα memecoins.";
+      var byRank = {};
+      items.forEach(function (x) { byRank[x.id] = x; });
+      var meta = {};
+      (CG100 || []).forEach(function (x) { meta[x.id] = x; });
+      CBAND.forEach(function (b) {
+        var g = items.filter(function (x) { var m = meta[x.id]; var r = m && m.market_cap_rank; return r >= b[0] && r <= b[1] && !(m && /s/.test(m.fl || "")); });
+        if (g.length) tiles += secTile(b[2], g.length, g.reduce(function (a, x) { return a + (x.m || 0); }, 0), wchg(g), plural(g.length, "νόμισμα", "νομίσματα"));
+      });
+      [["s", "Σταθερά (stablecoins)"], ["m", "Memecoins"]].forEach(function (f) {
+        var g = items.filter(function (x) { var m = meta[x.id]; return m && new RegExp(f[0]).test(m.fl || ""); });
+        if (g.length) tiles += secTile(f[1], g.length, g.reduce(function (a, x) { return a + (x.m || 0); }, 0), wchg(g), plural(g.length, "νόμισμα", "νομίσματα"));
+      });
+    } else {
+      document.getElementById("altsech").textContent = "Κλάδοι";
+      document.getElementById("altsecdesc").textContent = "Πώς πάει σήμερα κάθε κλάδος, με βάρος την κεφαλαιοποίηση.";
+      var secOf = {};
+      ((USD_ && USD_.s) || []).forEach(function (r) { secOf[r.s] = r.sec || ""; });
+      var g = {};
+      items.forEach(function (x) { var k = secOf[x.id] || ""; if (!k) return; (g[k] = g[k] || []).push(x); });
+      Object.keys(g).sort(function (a, b) {
+        return g[b].reduce(function (t, x) { return t + (x.m || 0); }, 0) - g[a].reduce(function (t, x) { return t + (x.m || 0); }, 0);
+      }).forEach(function (k) {
+        tiles += secTile(US_SEC[k] || k, g[k].length, g[k].reduce(function (t, x) { return t + (x.m || 0); }, 0), wchg(g[k]), plural(g[k].length, "μετοχή", "μετοχές"));
+      });
+    }
+    document.getElementById("altsecs").innerHTML = tiles;
+    sc.hidden = !tiles;
+
+    /* --- μερίσματα: μόνο για τις ΗΠΑ --- */
+    if (isC) { dv.hidden = true; return; }
+    if (!SCR || !SCR.us) {
+      dv.hidden = true;
+      if (typeof loadScr === "function" && !scrErr) loadScr(function () { if (mkt === "us") renderAlt(); });
+      return;
+    }
+    /* Η πηγή δεν δίνει ημερομηνίες αποκοπής για τις ΗΠΑ, δίνει όμως αποδόσεις:
+       δείχνουμε τις υψηλότερες, που είναι και το χρήσιμο. */
+    var have = {}, u = usdEur();
+    items.forEach(function (x) { have[x.id] = x; });
+    var top = SCR.us.filter(function (r) { return r.dy > 0 && have[r.k]; })
+      .sort(function (a, b) { return b.dy - a.dy; });
+    document.getElementById("altdivnext").innerHTML = top.slice(0, 8).map(function (r) {
+      var x = have[r.k];
+      return '<button type="button" class="mrow" data-xid="f:' + esc(r.k) + '">' + logoBox(x.s, x.img) +
+        '<div class="nm"><b>' + esc(x.s) + "</b><span>" + esc(x.n || "") + "</span></div>" +
+        '<div class="px num"><div class="price">' + nf2.format(r.dy) + "%</div>" +
+        (r.dps ? '<span class="note">' + fmtC(r.dps * u) + " ανά μετοχή</span>" : "") + "</div></button>";
+    }).join("");
+    dv.hidden = !top.length;
+  }
 
   /* ===================== Ανοιχτές θέσεις short ===================== */
   var SHORT = null, shAsked = false, shErr = false, shQ = [];
@@ -5440,6 +5619,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     box.hidden = mkt === "gr";
     renderCStats();
     renderNew();
+    renderAlt();
+    renderChips();
     if (mkt === "gr") return;
     var isC = mkt === "c", items = xItems(), q = document.getElementById("xq").value.trim().toLowerCase();
     document.getElementById("xtitle").textContent = isC ? "Τα " + ((CG100 && CG100.length > 100) ? CG100.length : 100) + " μεγαλύτερα κρυπτονομίσματα" : "Οι 100 μεγαλύτερες μετοχές ΗΠΑ";
