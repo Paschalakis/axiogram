@@ -10,6 +10,7 @@ CoinMarketCap endpoints:
   GET /v1/cryptocurrency/listings/latest?limit=500&convert=USD   (2 μονάδες)
   GET /v1/global-metrics/quotes/latest?convert=USD               (1 μονάδα, ανά ώρα)
   GET /v3/fear-and-greed/historical?limit=31                     (1 μονάδα, ανά ώρα)
+  GET /v1/cryptocurrency/listings/new?limit=30                   (1 μονάδα, ανά ώρα)
   GET /v1/key/info                                               (χωρίς χρέωση)
 Χωρίς κλειδί χρησιμοποιεί τη δοκιμαστική διαδρομή /public-api (μόνο για δοκιμές).
 """
@@ -125,6 +126,27 @@ def glob():
             "eth": r2(g.get("eth_dominance")), "n": g.get("active_cryptocurrencies")}
 
 
+def fresh():
+    """Τα νεότερα νομίσματα που μπήκαν στο CoinMarketCap."""
+    d = api("/v1/cryptocurrency/listings/new", limit=30, convert="USD", sort_dir="desc")
+    if not d:
+        return None
+    out = []
+    for c in d:
+        q = (c.get("quote") or {}).get("USD") or {}
+        if q.get("price") is None:
+            continue
+        added = c.get("date_added") or ""
+        out.append([c["id"], c.get("slug"), c.get("symbol"), c.get("name"), c.get("cmc_rank"),
+                    sig(q.get("price")), r2(q.get("percent_change_24h")),
+                    int(q["market_cap"]) if q.get("market_cap") else None,
+                    int(q["volume_24h"]) if q.get("volume_24h") else None,
+                    added[:19] + "Z" if added else ""])
+    # ίδιο φίλτρο ανοησιών με την κύρια λίστα: οι νέες εισαγωγές έχουν συχνά σκουπίδια
+    out = [r for r in out if not (r[6] is not None and abs(r[6]) > 100000)]
+    return out or None
+
+
 def fng():
     d = api("/v3/fear-and-greed/historical", limit=31)
     if not d:
@@ -197,16 +219,17 @@ def main():
         except Exception as e:
             print("GITHUB_ENV:", e)
     end = time.time() + RUN_MIN * 60
-    G = F = None; gAt = 0; spark = spark_load(); spark_changed = False; n = 0
+    G = F = N = None; gAt = 0; spark = spark_load(); spark_changed = False; n = 0
     while True:
         t0 = time.time()
         cs = coins()
         if cs:
             if not G or t0 - gAt > 3600:
-                G = glob() or G; F = fng() or F; gAt = t0
+                G = glob() or G; F = fng() or F; N = fresh() or N; gAt = t0
             doc = {"src": "CoinMarketCap", "cur": "USD", "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                    "every": every, "cols": ["id", "slug", "sym", "name", "rank", "p", "h1", "h24", "d7", "mc", "vol", "circ", "fl"],
-                   "c": cs, "g": G, "fng": F}
+                   "ncols": ["id", "slug", "sym", "name", "rank", "p", "h24", "mc", "vol", "added"],
+                   "c": cs, "g": G, "fng": F, "new": N}
             body = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
             if db:
                 db.collection("site").document("crypto").set({"c": body, "at": int(t0 * 1000)})

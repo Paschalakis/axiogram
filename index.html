@@ -1490,6 +1490,11 @@ tr.txrow > td { padding: 0 10px 14px !important; background: transparent !import
     <div class="panel tablewrap"><table><thead id="xhead"></thead><tbody id="xrows"></tbody></table><div class="empty" id="xempty" hidden>Φόρτωση…</div></div>
     <p class="foot" id="xfoot"></p>
   </section>
+  <section id="newlist" hidden aria-label="Νέα νομίσματα">
+    <div class="sechead"><div><h2>Νέα στο CoinMarketCap</h2><p class="secdesc">Τα νομίσματα που καταχωρήθηκαν πιο πρόσφατα. Νέο δεν σημαίνει καλό: οι περισσότερες νέες εισαγωγές δεν αντέχουν στον χρόνο.</p></div></div>
+    <div class="panel tablewrap"><table><thead><tr><th class="l">Όνομα</th><th class="num">Τιμή</th><th class="num">24ω</th><th class="num hide-s">Κεφαλαιοποίηση</th><th class="num">Μπήκε</th></tr></thead><tbody id="nrows"></tbody></table></div>
+    <p class="foot">Πάτα μια γραμμή για να δεις το νόμισμα. Πηγή: CoinMarketCap.</p>
+  </section>
   <section class="stats" aria-label="Σύνοψη αγοράς" id="stats"></section>
 
   <div class="sechead" id="mvhead"><div><h2>Κορυφαίες κινήσεις</h2><p class="secdesc">Οι μεγαλύτερες εταιρείες, και οι μετοχές που ανέβηκαν και έπεσαν περισσότερο σήμερα.</p></div><button type="button" class="btn sm" data-sgo="heat">Χάρτης αγοράς <span aria-hidden="true">→</span></button></div>
@@ -2227,6 +2232,12 @@ var EN_EXACT = {
   "Ανακοινώσεις εισηγμένων": "Company announcements",
   "Ανοιχτές θέσεις short": "Open short positions",
   "Σύνολο δηλωμένων θέσεων": "Total disclosed positions",
+  "Νέα στο CoinMarketCap": "New on CoinMarketCap",
+  "Τα νομίσματα που καταχωρήθηκαν πιο πρόσφατα. Νέο δεν σημαίνει καλό: οι περισσότερες νέες εισαγωγές δεν αντέχουν στον χρόνο.": "The most recently listed coins. New does not mean good: most new listings do not last.",
+  "Πάτα μια γραμμή για να δεις το νόμισμα. Πηγή: CoinMarketCap.": "Tap a row to see the coin. Source: CoinMarketCap.",
+  "Μπήκε": "Listed",
+  "σήμερα": "today",
+  "χθες": "yesterday",
   "Πολιτική απορρήτου": "Privacy policy",
   "Ημερήσιο δελτίο": "Daily market report",
   "Όλες οι μετοχές του Χ.Α.": "All Athens Exchange stocks",
@@ -2816,6 +2827,7 @@ Object.assign(EN_EXACT, {
 "Ο σύνδεσμος είναι στιγμιότυπο του σημερινού χαρτοφυλακίου με ζωντανές τιμές. Αν αλλάξεις θέσεις, φτιάξε νέο σύνδεσμο.": "The link is a snapshot of today's portfolio with live prices. If your holdings change, create a new link."
 });
 var EN_RX = [
+  [/^(\d+) ημέρες$/, "$1 days ago"],
   [/^Δημοσιοποιούνται μόνο οι θέσεις πάνω από το όριο του κανονισμού για τις ανοικτές πωλήσεις\. Πηγή: Επιτροπή Κεφαλαιαγοράς(, στοιχεία (.+))?\.$/,
    function (all, _x, d) { return "Only positions above the short selling regulation's disclosure threshold are published. Source: Hellenic Capital Market Commission" + (d ? ", data of " + d : "") + "."; }],
   [/^(\S+)% · από (.+)$/, "$1% · since $2"],
@@ -5758,6 +5770,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     Array.prototype.forEach.call(document.querySelectorAll("#mktsw button"), function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-mkt") === mkt); });
     box.hidden = mkt === "gr";
     renderCStats();
+    renderNew();
     if (mkt === "gr") return;
     var isC = mkt === "c", items = xItems(), q = document.getElementById("xq").value.trim().toLowerCase();
     document.getElementById("xtitle").textContent = isC ? "Τα " + ((CG100 && CG100.length > 100) ? CG100.length : 100) + " μεγαλύτερα κρυπτονομίσματα" : "Οι 100 μεγαλύτερες μετοχές ΗΠΑ";
@@ -5995,8 +6008,36 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   document.getElementById("mktsw").addEventListener("click", function (e) { var x = e.target.closest("button"); if (x) setMkt(x.getAttribute("data-mkt")); });
   document.getElementById("xq").addEventListener("input", renderX);
   document.getElementById("xhead").addEventListener("click", function (e) { var th = e.target.closest("th[data-xk]"); if (!th) return; var k = th.getAttribute("data-xk"); XS = XS.k === k ? { k: k, d: -XS.d } : { k: k, d: k === "n" || k === "rank" ? 1 : -1 }; renderX(); });
+  /* ===== Νέες καταχωρήσεις του CoinMarketCap ===== */
+  function renderNew() {
+    var box = document.getElementById("newlist");
+    if (!box) return;
+    var d = CMCDOC, rows = d && d.new;
+    if (mkt !== "c" || !rows || !rows.length) { box.hidden = true; return; }
+    var k = (d.cur === "USD") ? usdEur() : 1;
+    var now = Date.now();
+    var html = rows.slice(0, 20).map(function (r) {
+      var id = r[1], px = r[5] * k, mc = r[7] ? r[7] * k : null, t = Date.parse(r[9] || "");
+      var ago = "";
+      if (!isNaN(t)) {
+        var dd = Math.max(0, Math.round((now - t) / 864e5));
+        ago = dd === 0 ? "σήμερα" : dd === 1 ? "χθες" : dd + " ημέρες";
+      }
+      return '<tr tabindex="0" data-xid="c:' + esc(id) + '"><td class="l"><span class="nm">' + esc(r[3]) +
+        '</span> <span class="sy">' + esc(String(r[2] || "").toUpperCase()) + "</span></td>" +
+        '<td class="num price">' + fmtC(px) + "</td>" +
+        '<td class="num">' + pctCell(r[6]) + "</td>" +
+        '<td class="num hide-s">' + (mc ? money(mc) : "—") + "</td>" +
+        '<td class="num sy">' + esc(ago) + "</td></tr>";
+    }).join("");
+    document.getElementById("nrows").innerHTML = html;
+    box.hidden = false;
+  }
+
   function xOpen(e) { xClick(e); }
   document.getElementById("xrows").addEventListener("click", xOpen);
+  document.getElementById("nrows").addEventListener("click", xOpen);
+  document.getElementById("nrows").addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.matches("tr[data-xid]")) xOpen(e); });
   document.getElementById("xrows").addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.matches("tr[data-xid]")) xOpen(e); });
   renderX(); if (mkt === "c") loadCg100();
 
