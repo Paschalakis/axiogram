@@ -308,6 +308,7 @@ def probe_short_file():
 def probe_cg():
     """CoinGecko χωρίς κλειδί, από runner του GitHub: αντέχει τις κλήσεις που χρειαζόμαστε;"""
     import time
+    import requests
     CG = "https://api.coingecko.com/api/v3"
     calls = [
         ("markets σελ.1", "/coins/markets", {"vs_currency": "usd", "order": "market_cap_desc", "per_page": 250,
@@ -347,6 +348,7 @@ def probe_cg():
             print("  (παύση 30 δευτ.)"); time.sleep(30)
     print("\n--- fear & greed (alternative.me) ---")
     try:
+        import requests
         r = requests.get("https://api.alternative.me/fng/", params={"limit": 31}, timeout=30)
         j = r.json()
         d = (j or {}).get("data") or []
