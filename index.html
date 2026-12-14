@@ -4115,6 +4115,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
             txns = fixTx(Array.isArray(d.txns) ? d.txns.slice() : []);
             if (Array.isArray(d.wallets)) setWallets(d.wallets);
             if (Array.isArray(d.pfs)) setPfs(d.pfs);
+            cmcMigrate();
             saveLocal(); renderPortfolio();
             if (!drawer.hidden && cur) paint();
           }
@@ -4303,6 +4304,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
               var ra = Array.isArray(d.alerts) ? d.alerts : [], ab = ra.length;
               ALERTS = mergeAlerts(ra, ALERTS); PUSHT = Array.isArray(d.push) ? d.push : []; WEEKLY = !!d.weekly;
               if (d.home && window.__homeSet) window.__homeSet(d.home);
+              cmcMigrate();
               if (ALERTS.length !== ab) pb = -1;
               if (!snap.exists || merged.length !== remote.length || Object.keys(f2).length !== before || mw.length !== wb || pfs.length !== pb) {
                 persist().then(function (ok) { if (ok && pfRef) { try { localStorage.removeItem(LKEY); } catch (e) {} } });
@@ -4314,6 +4316,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
               if (Array.isArray(d.wallets)) setWallets(d.wallets);
             if (Array.isArray(d.pfs)) setPfs(d.pfs);
               var prevA = ALERTS; ALERTS = Array.isArray(d.alerts) ? d.alerts : []; PUSHT = Array.isArray(d.push) ? d.push : []; WEEKLY = !!d.weekly;
+              cmcMigrate();
               if (window.__alFired) window.__alFired(prevA, ALERTS);
               if (d.home && window.__homeSet) window.__homeSet(d.home);
             }
@@ -4400,7 +4403,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     });
     Object.keys(seen).forEach(function (sym) {
       var k = sym.charAt(0), id = sym.slice(2), m = (EXTMETA[sym] = EXTMETA[sym] || {}), e = seen[sym], price = e.last.price, chg = null, img = m.img || null, name = m.n || id;
-      if (k === "c" && CGP[id]) { price = CGP[id].p; chg = CGP[id].c; }
+      if (k === "c") { var cq = CGP[id] || cgpAlt(id, m); if (cq) { price = cq.p; chg = cq.c; } }
       if (k === "f" && FOREIGN && FOREIGN.q && FOREIGN.q[id]) { var q = FOREIGN.q[id]; price = q.pe; chg = q.c; name = q.n || name; EXTMETA[sym].ex = q.ex; EXTMETA[sym].cur = q.cur; }
       if (k === "f" && !(FOREIGN && FOREIGN.q && FOREIGN.q[id]) && USQ[id]) { price = USQ[id].p * usdEur(); chg = USQ[id].c; name = USQ[id].n || name; EXTMETA[sym].cur = "USD"; EXTMETA[sym].ex = USQ[id].x; }
       if (k === "m" && e.mp != null) price = e.mp;
@@ -4410,6 +4413,28 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       BYSYM[sym] = { sym: sym, dsym: DS(sym), name: name, price: price, chg: chg == null ? 0 : chg, diff: price - prev, prev: prev, sector: KIND_SEC[k], img: img, ext: k, mcap: null };
     });
   }
+  /* Δίχτυ ασφαλείας: όταν το αποθηκευμένο id δεν υπάρχει στη λίστα (π.χ. slug παλιάς
+     πηγής που δεν πρόλαβε να διορθωθεί), βρίσκουμε το νόμισμα από σύμβολο και όνομα
+     μέσα στη λίστα που έχει ήδη φορτώσει. Καμία επιπλέον κλήση.
+     Είναι πιο ανεκτικό από τη μετάβαση ids: εδώ δείχνουμε απλώς μια τιμή, ενώ εκεί
+     ξαναγράφουμε τα δεδομένα του χρήστη, οπότε εκεί θέλει βεβαιότητα. */
+  var CGALT = {};
+  function ALMETA(k) {
+    var a = (typeof ALERTS !== "undefined" ? ALERTS : []).filter(function (x) { return x.k === k; })[0];
+    return a ? { s: a.lab, n: a.n } : null;
+  }
+  function cgpAlt(id, m) {
+    if (CGALT[id] !== undefined) return CGALT[id] ? CGP[CGALT[id]] || null : null;
+    if (!CG100 || !CG100.length) return null;
+    var sym = String((m && m.s) || "").toLowerCase(), nm = String((m && m.n) || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!sym) return null;
+    var c = CG100.filter(function (x) { return String(x.symbol || "").toLowerCase() === sym; });
+    var hit = nm ? c.filter(function (x) { return String(x.name || "").toLowerCase().replace(/[^a-z0-9]/g, "") === nm; })[0] : null;
+    if (!hit && c.length === 1) hit = c[0];
+    CGALT[id] = hit ? hit.id : null;
+    return hit ? CGP[hit.id] || null : null;
+  }
+
   /* τιμές crypto του χαρτοφυλακίου: άμεσα από την τελευταία γνωστή τιμή (αποθηκευμένη), μετά ζωντανά από το CoinGecko */
   var cgTry = 0, cgRetryT = 0;
   (function () { try { var c = JSON.parse(localStorage.getItem("agora-cgp") || "null"); if (c && c.p && Date.now() - c.ts < 2 * 864e5) Object.keys(c.p).forEach(function (id) { if (!CGP[id]) CGP[id] = c.p[id]; }); } catch (e) {} })();
@@ -5793,7 +5818,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   function cmpLabel(k) { if (/^c:/.test(k)) { var it = xGet(k); return it.s; } var r = BYSYM[k]; return r ? r.dsym : k; }
   function cmpName(k) { if (/^c:/.test(k)) return xGet(k).n; var r = BYSYM[k]; return r && r.name ? r.name : k; }
   function cmpSeries(k) {
-    var row = /^c:/.test(k) ? { sym: k, price: CGP[k.slice(2)] ? CGP[k.slice(2)].p : null } : BYSYM[k];
+    var row = /^c:/.test(k) ? { sym: k, price: (CGP[k.slice(2)] || cgpAlt(k.slice(2), EXTMETA[k] || FAVMETA[k])) ? (CGP[k.slice(2)] || cgpAlt(k.slice(2), EXTMETA[k] || FAVMETA[k])).p : null } : BYSYM[k];
     if (!row) return null;
     loadLong(row);
     if (LONG[k] === "loading") return "loading";
@@ -5944,7 +5969,11 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   }
   function cmcMigrate() {
     /* συναλλαγές/αγαπημένα/ειδοποιήσεις με id παλιάς πηγής → id της τρέχουσας λίστας (μόνο όπου ταιριάζει σίγουρα) */
-    if (cmcMig || !CG100) return; cmcMig = true;
+    /* Έτρεχε μία φορά και μόνο. Σε συνδεδεμένο χρήστη όμως οι συναλλαγές έρχονται από
+       το Firestore ΜΕΤΑ τη λίστα των νομισμάτων, οπότε η μία φορά έπεφτε σε άδειο πίνακα
+       και τα ids του λογαριασμού δεν διορθώνονταν ποτέ. Τρέχει τώρα και μετά από κάθε
+       φόρτωμα δεδομένων· όταν δεν υπάρχει τίποτα να διορθωθεί, δεν γράφει τίποτα. */
+    if (!CG100 || cmcMig) return; cmcMig = true;
     var slugs = {}, bySym = {}, nrm = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
     CG100.forEach(function (x) { slugs[x.id] = x; var k = x.symbol.toUpperCase(); (bySym[k] = bySym[k] || []).push(x); });
     var fix = function (id, sym, name) {
@@ -5964,10 +5993,12 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     ALERTS.forEach(function (a) { if (/^c:/.test(a.k || "")) { var n = fix(a.k.slice(2), a.lab, a.n); if (n) { a.k = "c:" + n; ch++; } } });
     /* Σε συνδεδεμένο χρήστη γράφουμε μόνο στον λογαριασμό: ένα τοπικό αντίγραφο εδώ
        θα ξανάφερνε στην επόμενη σύνδεση συναλλαγές που ο χρήστης έχει σβήσει. */
+    cmcMig = false;
     if (ch) { if (pfRef) persist(); else saveLocal(); saveFavs(); lsSet("agora-alerts", ALERTS); renderPortfolio(); }
   }
   function cmcApply(doc) {
     CMCDOC = doc;
+    CGALT = {};          /* νέα λίστα: ξαναψάχνουμε όσα δεν είχαν βρεθεί */
     var j = cmcObjs(doc);
     CG100 = j; cg100At = Date.parse(doc.updated) || Date.now(); cg100Err = false;
     var gk = doc.cur === "USD" ? usdEur() : 1;
@@ -6118,7 +6149,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     if (k === "c") {
       var r = (CG100 || []).filter(function (x) { return x.id === id; })[0] || FAVCG[id];
       if (r) return cgItem(r);
-      return { k: "c", id: id, s: m.s || id.toUpperCase(), n: m.n || id, p: CGP[id] ? CGP[id].p : null, c: CGP[id] ? CGP[id].c : null, img: m.img || null, partial: true };
+      var q = CGP[id] || cgpAlt(id, m);
+      return { k: "c", id: id, s: m.s || id.toUpperCase(), n: m.n || id, p: q ? q.p : null, c: q ? q.c : null, img: m.img || null, partial: true };
     }
     var q = USQ[id], rank = null;
     if (q) { ((USD_ && USD_.s) || []).forEach(function (x, i) { if (x.s === id) rank = i + 1; }); return { k: "f", id: id, s: id, n: q.n, p: q.p * u, np: q.p, c: q.c, w: q.w, m: q.m * u, v: q.v, vsh: true, img: logoUrl("ticker/" + id), sub: q.x, sec: q.sec, rank: rank }; }
@@ -7232,7 +7264,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   function alPrice(k) {
     if (/^m:/.test(k)) return mkiVal(k);
     /* τρέχουσα τιμή στο νόμισμα της ειδοποίησης: Χ.Α. σε €, ΗΠΑ και crypto σε $ */
-    if (/^c:/.test(k)) { var id = k.slice(2), c = (CG100 || []).filter(function (x) { return x.id === id; })[0]; var pe = c ? c.current_price : CGP[id] ? CGP[id].p : null; var ch = c ? c.price_change_percentage_24h : CGP[id] ? CGP[id].c : null; return pe == null ? null : { p: pe / usdEur(), c: ch, cur: "USD" }; }
+    if (/^c:/.test(k)) { var id = k.slice(2), c = (CG100 || []).filter(function (x) { return x.id === id; })[0]; var q = c ? null : CGP[id] || cgpAlt(id, ALMETA(k)); var pe = c ? c.current_price : q ? q.p : null; var ch = c ? c.price_change_percentage_24h : q ? q.c : null; return pe == null ? null : { p: pe / usdEur(), c: ch, cur: "USD" }; }
     if (/^f:/.test(k)) { var q = USQ[k.slice(2)]; if (q) return { p: q.p, c: q.c, cur: "USD" }; var f = FOREIGN && FOREIGN.q && FOREIGN.q[k.slice(2)]; return f ? { p: f.p, c: f.c, cur: f.cur || "USD" } : null; }
     var r = BYSYM[k]; return r ? { p: r.price, c: r.chg, cur: "EUR" } : null;
   }
