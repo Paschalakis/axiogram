@@ -5484,7 +5484,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     });
   }
   function cmcMigrate() {
-    /* παλιές συναλλαγές/αγαπημένα/ειδοποιήσεις με id του CoinGecko → slug του CoinGecko (μόνο όπου ταιριάζει σίγουρα) */
+    /* συναλλαγές/αγαπημένα/ειδοποιήσεις με id παλιάς πηγής → id της τρέχουσας λίστας (μόνο όπου ταιριάζει σίγουρα) */
     if (cmcMig || !CG100) return; cmcMig = true;
     var slugs = {}, bySym = {}, nrm = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
     CG100.forEach(function (x) { slugs[x.id] = x; var k = x.symbol.toUpperCase(); (bySym[k] = bySym[k] || []).push(x); });
@@ -5494,6 +5494,9 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       if (CMC2CG[id] && slugs[CMC2CG[id]]) return CMC2CG[id];   /* και η αντίστροφη, όταν η λίστα γύρισε στο CoinGecko */
       var c = sym && bySym[String(sym).toUpperCase()];
       if (c && name) { var hit = c.filter(function (x) { return nrm(x.name) === nrm(name); })[0]; if (hit) return hit.id; }
+      /* χωρίς αποθηκευμένο όνομα δεν έχουμε τι να συγκρίνουμε: δεχόμαστε μόνο αν
+         στη λίστα υπάρχει ακριβώς ένα νόμισμα με αυτό το σύμβολο. */
+      if (c && c.length === 1 && !name) return c[0].id;
       return null;
     };
     var ch = 0;

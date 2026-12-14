@@ -151,8 +151,9 @@ def fng():
     out = []
     for x in d:
         try:
+            # σε δευτερόλεπτα, όπως έδινε και το CoinMarketCap: το site κάνει μόνο του ×1000
             out.append({"v": int(x["value"]), "c": x.get("value_classification"),
-                        "t": int(x.get("timestamp") or 0) * 1000})
+                        "t": int(x.get("timestamp") or 0)})
         except Exception:
             pass
     return out or None
