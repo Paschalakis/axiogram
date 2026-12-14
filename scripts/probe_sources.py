@@ -305,6 +305,56 @@ def probe_short_file():
     print("ως κείμενο, πρώτα 800:", t[:800])
 
 
+def probe_cg():
+    """CoinGecko χωρίς κλειδί, από runner του GitHub: αντέχει τις κλήσεις που χρειαζόμαστε;"""
+    import time
+    CG = "https://api.coingecko.com/api/v3"
+    calls = [
+        ("markets σελ.1", "/coins/markets", {"vs_currency": "usd", "order": "market_cap_desc", "per_page": 250,
+                                             "page": 1, "price_change_percentage": "1h,24h,7d", "sparkline": "false"}),
+        ("markets σελ.2", "/coins/markets", {"vs_currency": "usd", "order": "market_cap_desc", "per_page": 250,
+                                             "page": 2, "price_change_percentage": "1h,24h,7d", "sparkline": "false"}),
+        ("global", "/global", {}),
+        ("stablecoins", "/coins/markets", {"vs_currency": "usd", "category": "stablecoins", "per_page": 250, "page": 1, "sparkline": "false"}),
+        ("memes", "/coins/markets", {"vs_currency": "usd", "category": "meme-token", "per_page": 250, "page": 1, "sparkline": "false"}),
+    ]
+    for rnd in (1, 2):
+        print("\n--- γύρος %d ---" % rnd)
+        for name, path, prm in calls:
+            t0 = time.time()
+            try:
+                r = requests.get(CG + path, params=prm, headers={"Accept": "application/json", "User-Agent": "axiogram.eu"}, timeout=30)
+                dt = round(time.time() - t0, 1)
+                if r.status_code != 200:
+                    print("  %-14s %s (%ss) %s" % (name, r.status_code, dt, r.text[:160]))
+                    continue
+                j = r.json()
+                if isinstance(j, list):
+                    print("  %-14s 200 (%ss) %d γραμμές · πρώτο: %s" % (name, dt, len(j), (j[0] or {}).get("id")))
+                    if name == "markets σελ.1" and j:
+                        x = j[0]
+                        print("     κλειδιά:", ", ".join(sorted(x.keys()))[:300])
+                        print("     εικόνα:", x.get("image"))
+                        print("     τελευταίο σελ.1:", j[-1].get("id"), j[-1].get("market_cap_rank"))
+                else:
+                    d = j.get("data") or {}
+                    print("  %-14s 200 (%ss) ενεργά %s · mc %s" % (name, dt, d.get("active_cryptocurrencies"),
+                          round((d.get("total_market_cap") or {}).get("usd") or 0)))
+            except Exception as e:
+                print("  %-14s σφάλμα %s" % (name, e))
+            time.sleep(2)
+        if rnd == 1:
+            print("  (παύση 30 δευτ.)"); time.sleep(30)
+    print("\n--- fear & greed (alternative.me) ---")
+    try:
+        r = requests.get("https://api.alternative.me/fng/", params={"limit": 31}, timeout=30)
+        j = r.json()
+        d = (j or {}).get("data") or []
+        print("  ", r.status_code, len(d), "σημεία · τελευταίο:", d[0] if d else None)
+    except Exception as e:
+        print("   σφάλμα", e)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("all", "athex"):
@@ -323,5 +373,7 @@ if __name__ == "__main__":
         probe_hcmc3()
     if what in ("all", "shortfile"):
         probe_short_file()
+    if what in ("all", "cg"):
+        probe_cg()
     print("\n\n— τέλος ανίχνευσης —")
 
