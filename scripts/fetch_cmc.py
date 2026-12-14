@@ -1,4 +1,9 @@
-"""Τα 500 μεγαλύτερα crypto από το CoinMarketCap API -> Firestore (site/crypto) και cspark.json.
+"""ΔΕΝ ΤΡΕΧΕΙ ΠΙΑ. Τον Δεκέμβριο του 2026 έληξε η συνδρομή του κλειδιού CoinMarketCap
+(402 · "Your API Key's subscription plan has expired") και η συλλογή πέρασε στο
+scripts/fetch_crypto.py, που αντλεί από το CoinGecko χωρίς κλειδί. Μένει εδώ για την
+περίπτωση που ξαναμπεί κλειδί CMC: τότε αρκεί να γυρίσει το workflow σε αυτό το αρχείο.
+
+Τα 500 μεγαλύτερα crypto από το CoinMarketCap API -> Firestore (site/crypto) και cspark.json.
 
 Τρέχει στο GitHub Actions κάθε 15 λεπτά και μένει ανοιχτό ~14 λεπτά, ανανεώνοντας τις τιμές
 όσο συχνά επιτρέπει το πρόγραμμα του κλειδιού (υπολογίζεται αυτόματα από το /v1/key/info):

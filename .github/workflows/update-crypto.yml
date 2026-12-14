@@ -1,8 +1,7 @@
-name: Crypto (CoinMarketCap)
+name: Crypto (CoinGecko)
 
-# Τα 500 μεγαλύτερα crypto από το CoinMarketCap API.
-# Κάθε εκτέλεση μένει ανοιχτή ~14 λεπτά και ανανεώνει το Firestore (site/crypto)
-# όσο συχνά επιτρέπει το πρόγραμμα του κλειδιού CMC_API_KEY.
+# Τα 500 μεγαλύτερα crypto από το CoinGecko (χωρίς κλειδί· το CoinMarketCap έληξε τον Δεκ. 2026).
+# Κάθε εκτέλεση μένει ανοιχτή ~14 λεπτά και ανανεώνει το Firestore (site/crypto) κάθε 2 λεπτά.
 # Κάθε 4 ώρες αποθηκεύει και το crypto.json / cspark.json στο repo (μίνι διαγράμματα 7 ημερών).
 on:
   schedule:
@@ -27,12 +26,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q requests firebase-admin
-      - name: CoinMarketCap → Firestore
+      - name: CoinGecko → Firestore
         run: |
           date +%s > "$RUNNER_TEMP/t0"
-          python scripts/fetch_cmc.py
+          python scripts/fetch_crypto.py
         env:
-          CMC_API_KEY: ${{ secrets.CMC_API_KEY }}
+          CG_API_KEY: ${{ secrets.CG_API_KEY }}
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
       - name: Αποθήκευση
         run: |
@@ -40,7 +39,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Και τα δύο αρχεία μαζί: παλιότερα ελεγχόταν μόνο το cspark.json, που
           # αλλάζει κάθε 4 ώρες, οπότε το crypto.json έμενε ως 4 ώρες πίσω.
-          git add crypto.json cspark.json 2>/dev/null || true
+          git add crypto.json cspark.json cseen.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "Καμία αλλαγή."; exit 0; fi
           git commit -qm "Crypto $(date -u +'%Y-%m-%d %H:%M') UTC"
           for i in 1 2 3 4 5; do
@@ -58,10 +57,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Με λίγες μονάδες το fetch_cmc.py αραιώνει τις λήψεις και τελειώνει νωρίς·
-          # χωρίς αυτή την αναμονή η αλυσίδα θα ξεκινούσε αμέσως και θα τις έκαιγε.
+          # Το CoinGecko κόβει με 429 όταν οι κλήσεις πυκνώσουν: η επόμενη εκτέλεση
+          # περιμένει έναν κύκλο πριν ξεκινήσει.
           t0=$(cat "$RUNNER_TEMP/t0" 2>/dev/null || echo 0)
-          left=$(( t0 + ${CMC_EVERY:-0} - $(date +%s) ))
-          if [ "$left" -gt 0 ]; then echo "αναμονή $left δευτ. για τις μονάδες"; sleep "$left"; fi
+          left=$(( t0 + ${CG_EVERY:-0} - $(date +%s) ))
+          if [ "$left" -gt 0 ]; then echo "αναμονή $left δευτ."; sleep "$left"; fi
           gh workflow run update-crypto.yml --ref main -R "$GITHUB_REPOSITORY" \
             || echo "Η επόμενη εκκίνηση δεν πέρασε· θα συνεχίσει το πρόγραμμα του GitHub."
