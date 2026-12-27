@@ -4870,7 +4870,26 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     scenUpdate();
   });
 
+  /* Μην ξαναχτίζεις το χαρτοφυλάκιο όσο ο χρήστης γράφει μέσα του. Στα crypto και
+     στις ξένες μετοχές η ανανέωση τιμών κάθε 30 δευτ. κατέληγε σε renderPortfolio(),
+     που αντικαθιστούσε το πεδίο του σεναρίου κάτω από τα δάχτυλά του: το πληκτρολόγιο
+     έμενε ανοιχτό, αλλά τα πλήκτρα έπεφταν σε στοιχείο που δεν υπήρχε πια. Τα νούμερα
+     του σεναρίου ενημερώνονται ούτως ή άλλως, και το πλήρες χτίσιμο γίνεται μόλις
+     φύγει η εστίαση από το πεδίο. */
+  var pfDirty = false;
+  function pfTyping() {
+    var a = document.activeElement;
+    if (!a || !a.closest || !pfBody.contains(a)) return false;
+    return !!a.closest('input[type="text"], input[type="search"], input[type="number"], input[inputmode="decimal"], textarea');
+  }
+  pfBody.addEventListener("focusout", function () {
+    if (!pfDirty) return;
+    setTimeout(function () { if (pfDirty && !pfTyping()) { pfDirty = false; renderPortfolio(); } }, 0);
+  });
+
   function renderPortfolio() {
+    if (pfTyping()) { pfDirty = true; scenUpdate(); return; }
+    pfDirty = false;
     var H = pfH();
     if (!txns.length && !wallets.length) {
       pfBody.innerHTML = '<div class="panel pempty"><h3>Το χαρτοφυλάκιο είναι άδειο</h3><p>Πρόσθεσε μια εικονική αγορά για να παρακολουθείς αξία, κέρδος και κατανομή με τις τιμές της σελίδας. Μπορείς επίσης να πατήσεις μια μετοχή στην Αγορά και «+ Στο χαρτοφυλάκιο».</p><button type="button" class="btn primary" data-act="add">+ Προσθήκη πρώτης συναλλαγής</button></div>';
