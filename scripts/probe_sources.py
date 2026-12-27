@@ -357,6 +357,36 @@ def probe_cg():
         print("   σφάλμα", e)
 
 
+def probe_yq():
+    """Τι επιστρέφει το Yahoo v7/quote: υπάρχει marketCap;"""
+    import requests, time
+    ss = requests.Session()
+    ss.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+    crumb = ""
+    try:
+        ss.get("https://fc.yahoo.com", timeout=10)
+        crumb = ss.get("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=10).text.strip()
+    except Exception as e:
+        print("crumb:", e)
+    print("crumb:", repr(crumb[:20]))
+    for prm in ({"symbols": "RDW,AAPL", "crumb": crumb},
+                {"symbols": "RDW,AAPL", "crumb": crumb,
+                 "fields": "symbol,regularMarketPrice,regularMarketChangePercent,currency,longName,shortName,fullExchangeName,exchange,marketCap,sharesOutstanding"}):
+        has_fields = "fields" in prm
+        try:
+            r = ss.get("https://query1.finance.yahoo.com/v7/finance/quote", params=prm, timeout=30)
+            res = r.json().get("quoteResponse", {}).get("result", [])
+            print("\n--- με fields:", has_fields, "· κωδικός", r.status_code, "· γραμμές", len(res))
+            for q in res:
+                print("  ", q.get("symbol"), "marketCap =", q.get("marketCap"),
+                      "· sharesOutstanding =", q.get("sharesOutstanding"), "· τιμή", q.get("regularMarketPrice"))
+                if q.get("symbol") == "RDW":
+                    print("   όλα τα κλειδιά:", ", ".join(sorted(q.keys())))
+        except Exception as e:
+            print("σφάλμα:", e)
+        time.sleep(1)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("all", "athex"):
@@ -377,5 +407,7 @@ if __name__ == "__main__":
         probe_short_file()
     if what in ("all", "cg"):
         probe_cg()
+    if what in ("all", "yq"):
+        probe_yq()
     print("\n\n— τέλος ανίχνευσης —")
 
