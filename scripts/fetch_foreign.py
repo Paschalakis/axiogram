@@ -96,8 +96,12 @@ for t in tracked:
     if cur == "ILA": p, cur = p / 100, "ILS"
     if cur == "ZAc": p, cur = p / 100, "ZAR"
     curs.add(cur)
+    # Η κεφαλαιοποίηση έρχεται στο βασικό νόμισμα της εισαγωγής (GBP, όχι πένες),
+    # οπότε δεν περνάει από τη διαίρεση δια 100 παραπάνω.
+    mc = q.get("marketCap")
     q_out[t] = {"p": round(p, 4), "cur": cur, "c": round(q.get("regularMarketChangePercent") or 0, 3),
-                "n": q.get("longName") or q.get("shortName") or t, "ex": q.get("fullExchangeName") or q.get("exchange") or ""}
+                "n": q.get("longName") or q.get("shortName") or t, "ex": q.get("fullExchangeName") or q.get("exchange") or "",
+                "mc": int(mc) if mc else None}
 fx = {}
 need = sorted(c for c in curs | {"USD", "GBP", "CHF"} if c != "EUR")
 FXQ = quotes(["EUR%s=X" % c for c in need])
@@ -114,6 +118,7 @@ for c, v in (PREV.get("fx") or {}).items():
 for t, q in q_out.items():
     r = 1 if q["cur"] == "EUR" else fx.get(q["cur"])
     q["pe"] = round(q["p"] / r, 4) if r else None
+    q["me"] = int(q.pop("mc") / r) if (q.get("mc") and r) else q.pop("mc", None)
 q_out = {t: q for t, q in q_out.items() if q["pe"]}
 
 # παγκόσμια εικόνα: δείκτες, εμπορεύματα, ισοτιμίες

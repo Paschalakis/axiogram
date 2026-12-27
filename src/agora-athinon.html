@@ -4391,7 +4391,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       if (k === "c") { var cq = CGP[id] || cgpAlt(id, m); if (cq) { price = cq.p; chg = cq.c; mcap = cq.m || null; } }
       /* ξένες μετοχές: η κεφαλαιοποίηση έρχεται από το screener, σε δολάρια */
       if (k === "f" && USQ[id] && USQ[id].m) mcap = USQ[id].m * usdEur();
-      if (k === "f" && FOREIGN && FOREIGN.q && FOREIGN.q[id]) { var q = FOREIGN.q[id]; price = q.pe; chg = q.c; name = q.n || name; EXTMETA[sym].ex = q.ex; EXTMETA[sym].cur = q.cur; }
+      if (k === "f" && FOREIGN && FOREIGN.q && FOREIGN.q[id]) { var q = FOREIGN.q[id]; price = q.pe; chg = q.c; name = q.n || name; EXTMETA[sym].ex = q.ex; EXTMETA[sym].cur = q.cur; if (q.me) mcap = q.me; }
       if (k === "f" && !(FOREIGN && FOREIGN.q && FOREIGN.q[id]) && USQ[id]) { price = USQ[id].p * usdEur(); chg = USQ[id].c; name = USQ[id].n || name; EXTMETA[sym].cur = "USD"; EXTMETA[sym].ex = USQ[id].x; }
       if (k === "m" && e.mp != null) price = e.mp;
       /* ξένη μετοχή που δεν την καλύπτει καμία πηγή: τη ζητάμε από το script των τιμών */
