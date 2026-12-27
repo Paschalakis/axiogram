@@ -4403,14 +4403,17 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     });
     Object.keys(seen).forEach(function (sym) {
       var k = sym.charAt(0), id = sym.slice(2), m = (EXTMETA[sym] = EXTMETA[sym] || {}), e = seen[sym], price = e.last.price, chg = null, img = m.img || null, name = m.n || id;
-      if (k === "c") { var cq = CGP[id] || cgpAlt(id, m); if (cq) { price = cq.p; chg = cq.c; } }
+      var mcap = null;
+      if (k === "c") { var cq = CGP[id] || cgpAlt(id, m); if (cq) { price = cq.p; chg = cq.c; mcap = cq.m || null; } }
+      /* ξένες μετοχές: η κεφαλαιοποίηση έρχεται από το screener, σε δολάρια */
+      if (k === "f" && USQ[id] && USQ[id].m) mcap = USQ[id].m * usdEur();
       if (k === "f" && FOREIGN && FOREIGN.q && FOREIGN.q[id]) { var q = FOREIGN.q[id]; price = q.pe; chg = q.c; name = q.n || name; EXTMETA[sym].ex = q.ex; EXTMETA[sym].cur = q.cur; }
       if (k === "f" && !(FOREIGN && FOREIGN.q && FOREIGN.q[id]) && USQ[id]) { price = USQ[id].p * usdEur(); chg = USQ[id].c; name = USQ[id].n || name; EXTMETA[sym].cur = "USD"; EXTMETA[sym].ex = USQ[id].x; }
       if (k === "m" && e.mp != null) price = e.mp;
       /* ξένη μετοχή που δεν την καλύπτει καμία πηγή: τη ζητάμε από το script των τιμών */
       if (k === "f" && pfRef && !(FOREIGN && FOREIGN.q && FOREIGN.q[id]) && !USQ[id]) trackForeign(id);
       var prev = chg != null ? price / (1 + chg / 100) : price;
-      BYSYM[sym] = { sym: sym, dsym: DS(sym), name: name, price: price, chg: chg == null ? 0 : chg, diff: price - prev, prev: prev, sector: KIND_SEC[k], img: img, ext: k, mcap: null };
+      BYSYM[sym] = { sym: sym, dsym: DS(sym), name: name, price: price, chg: chg == null ? 0 : chg, diff: price - prev, prev: prev, sector: KIND_SEC[k], img: img, ext: k, mcap: mcap };
     });
   }
   /* Δίχτυ ασφαλείας: όταν το αποθηκευμένο id δεν υπάρχει στη λίστα (π.χ. slug παλιάς
@@ -4441,7 +4444,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   function saveCgp() { try { var o = {}; Object.keys(CGP).forEach(function (id) { o[id] = CGP[id]; }); localStorage.setItem("agora-cgp", JSON.stringify({ ts: Date.now(), p: o })); } catch (e) {} }
   function cgFromTop() {
     /* όσα είναι στο top 100 τα παίρνουμε κατευθείαν από τη λίστα που έχει ήδη φορτωθεί */
-    var n = 0; (CG100 || []).forEach(function (x) { if (x && x.id && x.current_price != null) { CGP[x.id] = { p: x.current_price, c: x.price_change_percentage_24h || 0 }; n++; } }); return n;
+    var n = 0; (CG100 || []).forEach(function (x) { if (x && x.id && x.current_price != null) { CGP[x.id] = { p: x.current_price, c: x.price_change_percentage_24h || 0, m: x.market_cap || null }; n++; } }); return n;
   }
   function refreshCrypto(force) {
     var ids = {}; txns.forEach(function (t) { if (/^c:/.test(t.sym)) ids[t.sym.slice(2)] = 1; });
@@ -4452,10 +4455,10 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     if (!list.length || cgBusy || (!force && Date.now() - cgAt < 25000) || typeof fetch !== "function") return;
     cgBusy = true;
     var ctl = typeof AbortController === "function" ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
-    fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&include_24hr_change=true&ids=" + encodeURIComponent(list.join(",")), ctl ? { signal: ctl.signal, cache: "no-store" } : {})
+    fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&include_24hr_change=true&include_market_cap=true&ids=" + encodeURIComponent(list.join(",")), ctl ? { signal: ctl.signal, cache: "no-store" } : {})
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
-        Object.keys(j).forEach(function (id) { if (j[id] && j[id].eur != null) CGP[id] = { p: j[id].eur, c: j[id].eur_24h_change || 0 }; });
+        Object.keys(j).forEach(function (id) { if (j[id] && j[id].eur != null) CGP[id] = { p: j[id].eur, c: j[id].eur_24h_change || 0, m: j[id].eur_market_cap || null }; });
         cgAt = Date.now(); cgTry = 0; saveCgp();
         if (!document.getElementById("view-portfolio").hidden) renderPortfolio();
         if (window.__dashRefresh) window.__dashRefresh(); catPfSub();
@@ -5270,6 +5273,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
         '<td class="num">' + fmtC(h.price) + "</td>" +
         '<td class="num"><input type="text" inputmode="decimal" class="sceni" data-scen="' + esc(h.sym) + '" value="' + esc(scenFmt(scenPx(h))) + '" aria-label="Μελλοντική τιμή για ' + esc(lab) + '"></td>' +
         '<td class="num" data-sd="' + esc(h.sym) + '"></td>' +
+        '<td class="num" data-sm="' + esc(h.sym) + '"></td>' +
         '<td class="num sens" data-sv="' + esc(h.sym) + '"></td>' +
         '<td class="num sens" data-sp="' + esc(h.sym) + '"></td></tr>';
     }).join("");
@@ -5279,7 +5283,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       '<div class="panel"><span class="lbl">Διαφορά</span><div class="big" data-sdiff></div></div>' +
       '<div class="panel"><span class="lbl">Κέρδος σεναρίου</span><div class="big" data-spl></div></div></div>';
     return head + bar +
-      '<table><thead><tr><th class="l">Τίτλος</th><th class="hide-s">Τεμάχια</th><th class="hide-s">Μέση τιμή</th><th>Τιμή τώρα</th><th>Τιμή σεναρίου</th><th>Μεταβολή</th><th>Αξία</th><th>Κέρδος</th></tr></thead><tbody>' +
+      '<table><thead><tr><th class="l">Τίτλος</th><th class="hide-s">Τεμάχια</th><th class="hide-s">Μέση τιμή</th><th>Τιμή τώρα</th><th>Τιμή σεναρίου</th><th>Μεταβολή</th><th>Κεφαλαιοποίηση</th><th>Αξία</th><th>Κέρδος</th></tr></thead><tbody>' +
       rows + "</tbody></table>" + sum +
       '<p class="foot">Υποθετικοί υπολογισμοί με βάση τις τιμές που βάζεις εσύ. Δεν είναι πρόβλεψη ούτε επενδυτική συμβουλή.</p></div>';
   }
@@ -5291,7 +5295,9 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     list.forEach(function (h) {
       var px = scenPx(h), v = h.qty * px;
       now += h.value; tot += v; cost += h.cost;
-      by[h.sym] = { d: h.price ? (px / h.price - 1) * 100 : 0, v: v, pl: v - h.cost, plPct: h.cost ? (v - h.cost) / h.cost * 100 : 0 };
+      var mc0 = (BYSYM[h.sym] || {}).mcap || null;
+      by[h.sym] = { d: h.price ? (px / h.price - 1) * 100 : 0, v: v, pl: v - h.cost, plPct: h.cost ? (v - h.cost) / h.cost * 100 : 0,
+        mc: mc0 && h.price ? mc0 * (px / h.price) : null };
     });
     function fill(attr, fn) {
       Array.prototype.forEach.call(sec.querySelectorAll("[" + attr + "]"), function (el) {
@@ -5299,6 +5305,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       });
     }
     fill("data-sd", function (x) { return chgHtml(x.d); });
+    /* η κεφαλαιοποίηση στην τιμή του σεναρίου: ίδιος αριθμός μετοχών, άλλη τιμή */
+    fill("data-sm", function (x) { return x.mc ? money(x.mc) : "—"; });
     fill("data-sv", function (x) { return eur(x.v); });
     fill("data-sp", function (x) { return plHtml(x.pl, x.plPct); });
     var set = function (attr, html) { var el = sec.querySelector("[" + attr + "]"); if (el) el.innerHTML = html; };
