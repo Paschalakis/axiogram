@@ -3963,6 +3963,20 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
      Είναι πιο ανεκτικό από τη μετάβαση ids: εδώ δείχνουμε απλώς μια τιμή, ενώ εκεί
      ξαναγράφουμε τα δεδομένα του χρήστη, οπότε εκεί θέλει βεβαιότητα. */
   var CGALT = {};
+  /* Η κεφαλαιοποίηση τη στιγμή που ζωγραφίζεται το κελί, όχι τη στιγμή που χτίστηκε
+     το BYSYM: οι τιμές των crypto φτάνουν σε άλλη σειρά από το χτίσιμο του πίνακα,
+     και όποιος έχανε τη σειρά έμενε με παύλα μέχρι το επόμενο χτίσιμο. */
+  function mcapOf(sym) {
+    var r = BYSYM[sym];
+    if (r && r.mcap) return r.mcap;
+    if (/^c:/.test(sym)) { var q = CGP[sym.slice(2)] || cgpAlt(sym.slice(2), EXTMETA[sym]); if (q && q.m) return q.m; }
+    if (/^f:/.test(sym)) {
+      var id = sym.slice(2);
+      if (FOREIGN && FOREIGN.q && FOREIGN.q[id] && FOREIGN.q[id].me) return FOREIGN.q[id].me;
+      if (USQ[id] && USQ[id].m) return USQ[id].m * usdEur();
+    }
+    return null;
+  }
   function ALMETA(k) {
     var a = (typeof ALERTS !== "undefined" ? ALERTS : []).filter(function (x) { return x.k === k; })[0];
     return a ? { s: a.lab, n: a.n } : null;
@@ -3982,10 +3996,21 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   /* τιμές crypto του χαρτοφυλακίου: άμεσα από την τελευταία γνωστή τιμή (αποθηκευμένη), μετά ζωντανά από το CoinGecko */
   var cgTry = 0, cgRetryT = 0;
   (function () { try { var c = JSON.parse(localStorage.getItem("agora-cgp") || "null"); if (c && c.p && Date.now() - c.ts < 2 * 864e5) Object.keys(c.p).forEach(function (id) { if (!CGP[id]) CGP[id] = c.p[id]; }); } catch (e) {} })();
+  /* Εννιά σημεία γράφουν τιμές στο CGP και καθένα έγραφε ολόκληρο νέο αντικείμενο,
+     οπότε όποιο έτρεχε τελευταίο έσβηνε ό,τι δεν ήξερε — έτσι χανόταν η κεφαλαιοποίηση
+     στα νομίσματα που είναι μέσα στα 500 (όσα ήταν απ' έξω την κρατούσαν, γιατί τα
+     έπιανε άλλη διαδρομή). Εδώ γράφουμε πεδίο-πεδίο: η κεφαλαιοποίηση αντικαθίσταται
+     μόνο όταν η πηγή φέρνει καινούργια. */
+  function cgpSet(id, p, c, m) {
+    if (!id || p == null) return;
+    var o = CGP[id] || (CGP[id] = {});
+    o.p = p; o.c = c || 0;
+    if (m != null) o.m = m;
+  }
   function saveCgp() { try { var o = {}; Object.keys(CGP).forEach(function (id) { o[id] = CGP[id]; }); localStorage.setItem("agora-cgp", JSON.stringify({ ts: Date.now(), p: o })); } catch (e) {} }
   function cgFromTop() {
     /* όσα είναι στο top 100 τα παίρνουμε κατευθείαν από τη λίστα που έχει ήδη φορτωθεί */
-    var n = 0; (CG100 || []).forEach(function (x) { if (x && x.id && x.current_price != null) { CGP[x.id] = { p: x.current_price, c: x.price_change_percentage_24h || 0, m: x.market_cap || null }; n++; } }); return n;
+    var n = 0; (CG100 || []).forEach(function (x) { if (x && x.id && x.current_price != null) { cgpSet(x.id, x.current_price, x.price_change_percentage_24h, x.market_cap); n++; } }); return n;
   }
   function refreshCrypto(force) {
     var ids = {}; txns.forEach(function (t) { if (/^c:/.test(t.sym)) ids[t.sym.slice(2)] = 1; });
@@ -3999,7 +4024,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&include_24hr_change=true&include_market_cap=true&ids=" + encodeURIComponent(list.join(",")), ctl ? { signal: ctl.signal, cache: "no-store" } : {})
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
-        Object.keys(j).forEach(function (id) { if (j[id] && j[id].eur != null) CGP[id] = { p: j[id].eur, c: j[id].eur_24h_change || 0, m: j[id].eur_market_cap || null }; });
+        Object.keys(j).forEach(function (id) { if (j[id]) cgpSet(id, j[id].eur, j[id].eur_24h_change, j[id].eur_market_cap); });
         cgAt = Date.now(); cgTry = 0; saveCgp();
         if (!document.getElementById("view-portfolio").hidden) renderPortfolio();
         if (window.__dashRefresh) window.__dashRefresh(); catPfSub();
@@ -4836,7 +4861,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     list.forEach(function (h) {
       var px = scenPx(h), v = h.qty * px;
       now += h.value; tot += v; cost += h.cost;
-      var mc0 = (BYSYM[h.sym] || {}).mcap || null;
+      var mc0 = mcapOf(h.sym);
       by[h.sym] = { d: h.price ? (px / h.price - 1) * 100 : 0, v: v, pl: v - h.cost, plPct: h.cost ? (v - h.cost) / h.cost * 100 : 0,
         mc: mc0 && h.price ? mc0 * (px / h.price) : null };
     });
@@ -5148,8 +5173,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     syncPcs();
     if (it.sym.charAt(0) === "c") {
       var id = it.sym.slice(2);
-      fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&include_24hr_change=true&ids=" + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (j) {
-        if (j[id] && j[id].eur != null) { CGP[id] = { p: j[id].eur, c: j[id].eur_24h_change || 0 }; if (!fPrice.value && pick === it) { fPrice.value = pfx(j[id].eur); updTotal(); } }
+      fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&include_24hr_change=true&include_market_cap=true&ids=" + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (j) {
+        if (j[id] && j[id].eur != null) { cgpSet(id, j[id].eur, j[id].eur_24h_change, j[id].eur_market_cap); if (!fPrice.value && pick === it) { fPrice.value = pfx(j[id].eur); updTotal(); } }
       }).catch(function () {});
     } else if (it.sym.charAt(0) === "f" && FOREIGN && FOREIGN.q && FOREIGN.q[it.m.s] && !fPrice.value) {
       var q = FOREIGN.q[it.m.s]; fPrice.value = String(+q.p.toFixed(4)).replace(".", LANG === "en" ? "." : ",");
@@ -5503,7 +5528,13 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
   var mkt = (function () { try { var m = localStorage.getItem("agora-mkt"); return m === "us" || m === "c" ? m : "gr"; } catch (e) { return "gr"; } })();
   var XS = { k: "m", d: -1 }, CG100 = null, cg100At = 0, cg100Busy = false, cg100Err = false;
   try { var c0 = JSON.parse(localStorage.getItem("agora-cg100") || "null"); if (c0 && Array.isArray(c0.d)) { CG100 = c0.d; cg100At = c0.at || 0; } } catch (e) {}
-  (CG100 || []).forEach(function (x) { if (x && x.id && x.current_price != null && !CGP[x.id]) CGP[x.id] = { p: x.current_price, c: x.price_change_percentage_24h || 0 }; });
+  (CG100 || []).forEach(function (x) {
+    if (!x || !x.id || x.current_price == null) return;
+    if (!CGP[x.id]) cgpSet(x.id, x.current_price, x.price_change_percentage_24h, x.market_cap);
+    /* αποθηκευμένη τιμή από παλιότερη επίσκεψη, χωρίς κεφαλαιοποίηση: συμπληρώνεται
+       χωρίς να πειραχτεί η τιμή */
+    else if (CGP[x.id].m == null && x.market_cap != null) CGP[x.id].m = x.market_cap;
+  });
   function xItems() {
     if (mkt === "us") { var u = usdEur(); return ((USD_ && USD_.s) || []).map(function (x, i) { return { k: "f", id: x.s, s: x.s, n: x.n, p: x.p * u, np: x.p, h1: null, c: x.c, w: x.w, m: x.m * u, v: x.v, vsh: true, img: logoUrl("ticker/" + x.s), sub: x.x, rank: i + 1 }; }); }
     return (CG100 || []).map(function (x, i) { return { k: "c", id: x.id, s: String(x.symbol || "").toUpperCase(), n: x.name, p: x.current_price, np: x.current_price, h1: x.price_change_percentage_1h_in_currency, c: x.price_change_percentage_24h_in_currency != null ? x.price_change_percentage_24h_in_currency : x.price_change_percentage_24h, w: x.price_change_percentage_7d_in_currency, m: x.market_cap, v: x.total_volume, img: x.image, sp: x.sparkline_in_7d && x.sparkline_in_7d.price, rank: x.market_cap_rank || i + 1, cmc: x.cmc }; });
@@ -5572,9 +5603,13 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     var gk = doc.cur === "USD" ? usdEur() : 1;
     if (doc.g) CGLOB = { total_market_cap: { eur: doc.g.mc * gk }, total_volume: { eur: doc.g.vol * gk }, market_cap_percentage: { btc: doc.g.btc, eth: doc.g.eth }, market_cap_change_percentage_24h_usd: doc.g.mcch, src: "cmc" };
     if (doc.fng && doc.fng.length) FNG = doc.fng.slice().sort(function (a, b) { return (+new Date(isNaN(+b.t) ? b.t : +b.t * 1000)) - (+new Date(isNaN(+a.t) ? a.t : +a.t * 1000)); }).map(function (x) { return { value: String(x.v), value_classification: fngTitle(x.c), timestamp: x.t, src: "cmc" }; });
-    j.forEach(function (x) { if (x.current_price != null) CGP[x.id] = { p: x.current_price, c: x.price_change_percentage_24h || 0 }; });
+    j.forEach(function (x) { if (x.current_price != null) cgpSet(x.id, x.current_price, x.price_change_percentage_24h, x.market_cap); });
     saveCgp(); cmcMigrate();
-    if (!document.getElementById("view-portfolio").hidden) renderPortfolio();
+    /* Χωρίς όρο ορατότητας: η λίστα φτάνει συχνά αφού έχει ήδη χτιστεί ο πίνακας του
+       χαρτοφυλακίου, και τότε η όψη ήταν ακόμη κρυφή. Το αποτέλεσμα ήταν τιμές σωστές
+       (έρχονταν από την αποθηκευμένη μνήμη) αλλά κεφαλαιοποίηση με παύλα, μέχρι ο
+       χρήστης να αλλάξει όψη και να γυρίσει. */
+    renderPortfolio();
     setTimeout(function () { if (window.__dashRefresh) window.__dashRefresh(); }, 0);
     try { localStorage.setItem("agora-cmc", JSON.stringify(doc)); } catch (e) {}
   }
@@ -5612,7 +5647,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       .then(function (j) {
         if (!Array.isArray(j) || !j.length) throw new Error("empty");
         CG100 = j; cg100At = Date.now(); cg100Err = false; if (cgFromTop()) { saveCgp(); if (!document.getElementById("view-portfolio").hidden) renderPortfolio(); } setTimeout(function () { if (window.__dashRefresh) window.__dashRefresh(); }, 0);
-        j.forEach(function (x) { if (x.current_price != null) CGP[x.id] = { p: x.current_price, c: x.price_change_percentage_24h || 0 }; });
+        j.forEach(function (x) { if (x.current_price != null) cgpSet(x.id, x.current_price, x.price_change_percentage_24h, x.market_cap); });
         try { localStorage.setItem("agora-cg100", JSON.stringify({ at: cg100At, d: j.map(function (x) { var y = Object.assign({}, x); if (y.sparkline_in_7d && y.sparkline_in_7d.price) y.sparkline_in_7d = { price: y.sparkline_in_7d.price.filter(function (_, i) { return i % 4 === 0; }) }; return y; }) })); } catch (e) {}
       })
       .catch(function () { cg100Err = true; })
@@ -5739,7 +5774,7 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     favCgBusy = true;
     fetch("https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&sparkline=true&price_change_percentage=1h%2C24h%2C7d&ids=" + encodeURIComponent(need.join(",")))
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (j) { (j || []).forEach(function (x) { FAVCG[x.id] = x; if (x.current_price != null) CGP[x.id] = { p: x.current_price, c: x.price_change_percentage_24h || 0 }; }); favCgAt = Date.now(); })
+      .then(function (j) { (j || []).forEach(function (x) { FAVCG[x.id] = x; if (x.current_price != null) cgpSet(x.id, x.current_price, x.price_change_percentage_24h, x.market_cap); }); favCgAt = Date.now(); })
       .catch(function () { favCgAt = Date.now(); })
       .then(function () { favCgBusy = false; if (window.__dashRefresh) window.__dashRefresh(); if (!document.getElementById("view-favs").hidden) renderFavs(); if (!drawer.hidden && xcur && /^c:/.test(xcur) && FAVCG[xcur.slice(2)]) paintX(); });
   }
@@ -7000,8 +7035,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
     var ids = {}; ALERTS.forEach(function (a) { if (a.on && /^c:/.test(a.k)) ids[a.k.slice(2)] = 1; });
     var list = Object.keys(ids).filter(function (id) { return !(CG100 || []).some(function (x) { return x.id === id; }); });
     if (!list.length || typeof fetch !== "function") return;
-    fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&include_24hr_change=true&ids=" + encodeURIComponent(list.join(",")))
-      .then(function (r) { return r.json(); }).then(function (j) { Object.keys(j).forEach(function (id) { if (j[id] && j[id].eur != null) CGP[id] = { p: j[id].eur, c: j[id].eur_24h_change || 0 }; }); alCheckLocal(); }).catch(function () {});
+    fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&include_24hr_change=true&include_market_cap=true&ids=" + encodeURIComponent(list.join(",")))
+      .then(function (r) { return r.json(); }).then(function (j) { Object.keys(j).forEach(function (id) { if (j[id]) cgpSet(id, j[id].eur, j[id].eur_24h_change, j[id].eur_market_cap); }); alCheckLocal(); }).catch(function () {});
   }
   /* όταν ο server στείλει ειδοποίηση, δείξε τη και εδώ */
   window.__alFired = function (prev, next) {
@@ -7120,8 +7155,8 @@ function start(QUOTE_LINES, META, HIST, INTRA) {
       renderShareView();
       if (d.h.some(function (x) { return /^c:/.test(x[0]); })) {
         var ids = d.h.filter(function (x) { return /^c:/.test(x[0]); }).map(function (x) { return x[0].slice(2); });
-        fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&include_24hr_change=true&ids=" + encodeURIComponent(ids.join(",")))
-          .then(function (r) { return r.json(); }).then(function (j) { Object.keys(j).forEach(function (id) { if (j[id] && j[id].eur != null) CGP[id] = { p: j[id].eur, c: j[id].eur_24h_change || 0 }; }); renderShareView(); }).catch(function () {});
+        fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&include_24hr_change=true&include_market_cap=true&ids=" + encodeURIComponent(ids.join(",")))
+          .then(function (r) { return r.json(); }).then(function (j) { Object.keys(j).forEach(function (id) { if (j[id]) cgpSet(id, j[id].eur, j[id].eur_24h_change, j[id].eur_market_cap); }); renderShareView(); }).catch(function () {});
       }
     }).catch(function () { toast("Ο σύνδεσμος χαρτοφυλακίου δεν είναι έγκυρος"); });
   }
